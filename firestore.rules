@@ -1,0 +1,50 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function admin() {
+      return signed() && request.auth.token.email_verified == true
+        && request.auth.token.email in ['alefflive@gmail.com', 'direction.bonneuil@halles-market.fr'];
+    }
+    function monMagasin() {
+      return get(/databases/$(database)/documents/acces/$(request.auth.uid)).data.magasin;
+    }
+    function aAcces(m) {
+      return admin() || (signed()
+        && exists(/databases/$(database)/documents/acces/$(request.auth.uid))
+        && monMagasin() == m);
+    }
+    function lireOk() { return aAcces(resource.data.magasin); }
+    function ecrireOk() {
+      return aAcces(request.resource.data.magasin)
+        && (resource == null || aAcces(resource.data.magasin));
+    }
+
+    match /magasins/{id} {
+      allow read: if signed();
+      allow write: if admin();
+    }
+    match /acces/{uid} {
+      allow read: if admin() || (signed() && request.auth.uid == uid);
+      allow write: if admin();
+    }
+    match /demandes/{uid} {
+      allow read: if admin() || (signed() && request.auth.uid == uid);
+      allow create, update: if signed() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['email', 'nom', 'date']);
+      allow delete: if admin();
+    }
+    match /analyses/{id} {
+      allow read, delete: if lireOk();
+      allow create, update: if ecrireOk();
+    }
+    match /evaluations/{id} {
+      allow read, delete: if lireOk();
+      allow create, update: if ecrireOk();
+    }
+    match /photos/{id} {
+      allow read, delete: if lireOk();
+      allow create, update: if ecrireOk();
+    }
+  }
+}

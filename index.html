@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Halles Market — Suivi magasin</title>
+<meta name="claude:search" content="Application de suivi d'un supermarché qui réunit l'analyse financière mensuelle et les évaluations des responsables de rayon. On y saisit ou importe le CA HT et la marge de chaque rayon, comparés à l'année précédente, et on remplit chaque mois une checklist OUI / NON / À améliorer par secteur avec commentaires et photos. Tableau de bord sombre rouge et gris, historique mois par mois, rapports imprimables et brouillons d'e-mail.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark light;--bg:light-dark(#f3f4f6,#111318);--card:light-dark(#fff,#1c1f26);--card2:light-dark(#eceef2,#262a33);--line:light-dark(#d6d9df,#353a45);--ink:light-dark(#111827,#eef0f4);--mute:light-dark(#5b6270,#9aa1ae);--pri:#b91c1c;--acc:#facc15;--up:light-dark(#15803d,#4ade80);--down:light-dark(#dc2626,#f87171);--FL:#10b981;--FRAIS:#3b82f6;--SEC:#f59e0b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:"Plus Jakarta Sans",system-ui,sans-serif;line-height:1.15;margin:0}
+.n{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;white-space:nowrap}
+.up{color:var(--up)}.down{color:var(--down)}.mute{color:var(--mute)}
+button,select,input,textarea{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card2);cursor:pointer;font-weight:500}
+button.pri{background:var(--pri);border-color:var(--pri);color:#fff}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+select,input,textarea{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card2);padding:0 12px;width:100%}
+textarea{padding:10px 12px;min-height:44px;height:44px;resize:vertical}
+.scroll{overflow-x:auto}.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--card);border-bottom:3px solid var(--pri);position:sticky;top:0;z-index:5}
+.hd{max-width:1240px;margin:auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.brand{display:flex;gap:10px;align-items:center;margin-inline-end:auto}
+.logo{width:40px;height:40px;border-radius:10px;background:var(--pri);display:grid;place-items:center;color:var(--acc)}
+.brand h1{font-size:19px}.brand p{margin:0;font-size:13px;color:var(--mute)}
+.mag{flex:0 1 220px}
+nav{display:flex;gap:4px;flex-wrap:wrap;width:100%}
+nav a{color:var(--mute);text-decoration:none;padding:8px 14px;border-radius:10px;font-weight:500;min-height:44px;display:flex;align-items:center}
+nav a[aria-current=page]{background:var(--pri);color:#fff}
+main{max-width:1240px;margin:auto;padding:22px 16px 80px}
+.status{font-size:13px;color:var(--mute);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.row>label{flex:1 1 150px;font-size:13px;color:var(--mute)}
+h2{font-size:clamp(24px,3.4vw,34px);margin:4px 0 6px}
+h3{font-size:18px;margin:0 0 10px}
+.lead{color:var(--mute);margin:0 0 16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:16px 0}
+.kpi{background:var(--card2);border-radius:12px;padding:14px 16px}
+.kpi span{font-size:13px;color:var(--mute)}.kpi b{display:block;font-size:clamp(20px,2.2vw,26px);margin-top:4px}
+table{width:100%;border-collapse:collapse}
+th{font-size:13px;font-weight:500;color:var(--mute);text-align:end;padding:10px 8px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:start}
+td{padding:11px 8px;border-bottom:1px solid var(--line);text-align:end}
+tr.sum td{font-weight:700;background:var(--card2)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:16px;margin-top:16px}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 7.5em;gap:8px;align-items:center;font-size:14px}
+.track{position:relative;height:22px;background:var(--card2);border-radius:6px}
+.track i{position:absolute;top:0;bottom:0;border-radius:6px}
+.track.mid::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px dashed var(--mute)}
+.bar .n{text-align:end}
+.empty{padding:40px 18px;text-align:center;color:var(--mute)}
+.secs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.sec{background:var(--card);border:1px solid var(--line);border-top:5px solid var(--c);border-radius:16px;padding:16px;display:grid;gap:10px}
+.sec h3{margin:0;display:flex;justify-content:space-between;gap:10px}
+.score{font:700 34px "JetBrains Mono",monospace;color:var(--c)}
+.mini{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:14px}.mini span{color:var(--mute)}
+.badge{font:500 12px "DM Sans";padding:3px 9px;border-radius:99px;background:var(--card2);color:var(--mute);align-self:center}
+.badge.br{background:var(--acc);color:#111}
+</style>
+<header>
+ <div class="hd">
+  <div class="brand"><div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l1.5-5h15L21 9M3 9h18M3 9v11h18V9M9 20v-6h6v6"/></svg></div>
+   <div><h1>HALLES MARKET</h1><p>Suivi des rayons et analyse financière</p></div></div>
+  <label class="mag"><span class="mute" style="font-size:13px">Magasin</span><select id="mag"></select></label>
+  <div id="who" class="hide" style="font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center"><span id="who-mail"></span><button id="logout" style="min-height:36px;font-size:14px">Déconnexion</button></div>
+  <nav>
+   <a href="#tableau" data-v="tableau">Tableau de bord</a>
+   <a href="#evaluations" data-v="evaluations">Évaluations</a>
+   <a href="#ventes" data-v="ventes">CA et marges</a>
+   <a href="#historique" data-v="historique">Historique</a>
+   <a href="#rapports" data-v="rapports">Rapports</a>
+   <a href="#acces" data-v="acces" id="nav-acces" class="hide">Accès</a>
+  </nav>
+ </div>
+</header>
+
+<main>
+<p class="status" id="status">Chargement des données…</p>
+
+<!-- TABLEAU -->
+<section id="v-tableau">
+ <div class="row" style="justify-content:space-between">
+  <div><h2 id="t-titre">Résumé du mois</h2><p class="lead" id="t-sous">Chiffres et évaluations du magasin, comparés à l'année précédente.</p></div>
+  <label style="flex:0 1 240px;font-size:13px;color:var(--mute)">Mois<select id="t-mois"></select></label>
+ </div>
+ <div id="t-vide" class="card empty hide">Rien d'enregistré pour ce magasin. Commence par <a href="#ventes">CA et marges</a> ou <a href="#evaluations">Évaluations</a>.</div>
+ <div id="t-plein">
+  <div class="kpis" id="t-kpis"></div>
+  <div class="secs" id="t-secs"></div>
+  <div class="grid2">
+   <div class="card"><h3>Différence réelle par rayon</h3><div class="bars" id="t-bars"></div></div>
+   <div class="card"><h3>Mois par mois</h3><div class="scroll" style="font-size:14px"><table id="t-mois-tab"></table></div></div>
+  </div>
+ </div>
+</section>
+
+<style>
+.ev-list{display:grid;gap:10px;margin-top:14px}
+.hl{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--c,var(--line));border-radius:14px;padding:12px 16px}
+.hl h3{margin:0;font-size:17px;flex:1 1 180px}
+.hl .act{display:flex;gap:6px;flex-wrap:wrap}
+.confirm{display:flex;gap:6px;align-items:center;font-size:14px;flex-wrap:wrap}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#fff}
+.cat{margin-top:16px}
+.cat>h3{display:flex;gap:10px;align-items:baseline}
+.cat>h3 small{font:500 14px "JetBrains Mono",monospace;margin-inline-start:auto;color:var(--mute)}
+.it{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;display:grid;gap:8px}
+.it p{margin:0;font-weight:500}
+.rep{display:flex;gap:6px;flex-wrap:wrap}
+.rep button{flex:1 1 90px;min-height:40px;font-size:15px}
+.rep button[aria-pressed=true][data-r=O]{background:#15803d;border-color:#15803d;color:#fff}
+.rep button[aria-pressed=true][data-r=N]{background:#dc2626;border-color:#dc2626;color:#fff}
+.rep button[aria-pressed=true][data-r=A]{background:var(--acc);border-color:var(--acc);color:#111}
+.ph{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ph figure{margin:0;position:relative}
+.ph img{width:72px;height:72px;object-fit:cover;border-radius:8px;display:block}
+.ph figure button{position:absolute;top:-8px;right:-8px;min-height:28px;width:28px;padding:0;border-radius:99px;font-size:14px}
+.ph label{font-size:14px;color:var(--mute);display:flex;gap:6px;align-items:center;cursor:pointer;min-height:44px;padding:0 12px;border:1px dashed var(--line);border-radius:10px}
+.ph input{display:none}
+.sticky{position:sticky;bottom:0;margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;z-index:3}
+.sticky .tot{margin-inline-end:auto;font-size:14px;color:var(--mute)}.sticky .tot b{color:var(--ink);font-size:17px}
+.mail{display:grid;gap:8px;margin-top:12px}
+</style>
+<!-- EVALUATIONS -->
+<section id="v-evaluations" class="hide">
+ <div id="e-liste-v">
+  <h2>Évaluations des responsables</h2>
+  <p class="lead">Une checklist par secteur et par mois : OUI, NON ou À améliorer, avec commentaires et photos.</p>
+  <div class="card row">
+   <label>Secteur<select id="e-sec"></select></label>
+   <label>Mois<select id="e-nm"></select></label>
+   <label>Année<input id="e-na" type="number" inputmode="numeric" min="2020" max="2040"></label>
+   <button class="pri" id="e-new">Nouvelle évaluation</button>
+  </div>
+  <div class="tabs" id="e-filtre" style="margin-top:14px"></div>
+  <div class="ev-list" id="e-liste"></div>
+ </div>
+ <div id="e-form-v" class="hide">
+  <div class="row" style="justify-content:space-between"><div><p class="mute" style="margin:0"><a href="#evaluations" id="e-back">← Toutes les évaluations</a></p><h2 id="e-titre"></h2></div><span class="badge" id="e-statut"></span></div>
+  <div id="e-cats"></div>
+  <div class="card cat"><h3>Chiffre d'affaires et marges du secteur</h3><p class="lead" style="margin-bottom:10px">Ces chiffres sont les mêmes que dans « CA et marges » : les modifier ici les met à jour partout.</p><div class="deps" id="e-ventes"></div></div>
+  <div class="card cat"><h3>Rapport et e-mail</h3>
+   <div class="row"><button id="e-dl">Télécharger le rapport</button></div>
+   <div class="mail" id="e-mail-box"><label class="mute" style="font-size:13px">Préparer un e-mail pour<input id="e-mail" type="email" placeholder="adresse@exemple.fr" autocomplete="email"></label><div class="row"><button id="e-mail-go">Ouvrir l'e-mail</button><button id="e-copy">Copier le résumé</button></div><p class="status" id="e-mail-msg" style="margin:0">Ta messagerie s'ouvre avec le résumé de l'évaluation. Rien n'est envoyé tant que tu ne cliques pas sur Envoyer. Joins le rapport téléchargé si besoin.</p></div>
+  </div>
+  <div class="sticky"><div class="tot" id="e-tot"></div><button id="e-draft">Enregistrer en brouillon</button><button class="pri" id="e-final">Finaliser</button></div>
+  <p class="status" id="e-msg" style="margin-top:10px"></p>
+ </div>
+</section>
+
+<style>
+.groupe{margin-top:18px}
+.groupe>h3{display:flex;gap:10px;align-items:center}
+.groupe>h3 small{font:500 14px "JetBrains Mono",monospace;margin-inline-start:auto}
+.deps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
+.dep{background:var(--card2);border-radius:12px;padding:14px}
+.dep h4{margin:0 0 10px;font-size:16px}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.f2 label{font-size:13px;color:var(--mute)}
+.f2 input{font-family:"JetBrains Mono",monospace;text-align:end}
+.res{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin-top:10px;font-size:14px;border-top:1px dashed var(--line);padding-top:10px}
+.res span{color:var(--mute)}.res b{text-align:end}
+.res .dr{grid-column:1/-1;display:flex;justify-content:space-between;padding:8px 10px;border-radius:8px;background:var(--card)}
+.imp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin-top:14px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:14px;font-size:14px;color:var(--mute)}
+.drop b{color:var(--ink);display:block;margin-bottom:6px}
+.drop input{border:0;background:none;padding:6px 0;min-height:0}
+</style>
+<!-- VENTES -->
+<section id="v-ventes" class="hide">
+ <h2>CA et marges</h2>
+ <p class="lead">Tape le CA HT et la marge % de chaque rayon, ou importe les PDF Windepa « Edition des résultats par Départements ». Les calculs se font tout seuls.</p>
+ <div class="card">
+  <div class="row">
+   <label>Mois<select id="s-mois"></select></label>
+   <label>Année<input id="s-annee" type="number" inputmode="numeric" min="2020" max="2040"></label>
+   <label>Comparée à<input id="s-anneeP" type="number" inputmode="numeric" min="2019" max="2039"></label>
+  </div>
+  <div class="imp">
+   <div class="drop"><b>PDF de l'année en cours</b><input type="file" id="s-pdfN" accept="application/pdf"><div id="s-msgN"></div></div>
+   <div class="drop"><b>PDF de l'année précédente</b><input type="file" id="s-pdfP" accept="application/pdf"><div id="s-msgP"></div></div>
+  </div>
+ </div>
+ <div id="s-groupes"></div>
+ <div class="sticky"><div class="tot" id="s-tot"></div><button id="s-vider">Vider</button><button class="pri" id="s-save">Enregistrer</button></div>
+ <p class="status" id="s-msg" style="margin-top:10px"></p>
+</section>
+
+<!-- HISTORIQUE -->
+<section id="v-historique" class="hide">
+ <h2>Historique</h2>
+ <p class="lead">Chaque mois du magasin : chiffres et notes des trois secteurs. Gardé en ligne, visible sur tous tes appareils.</p>
+ <div class="card scroll"><table id="h-tab"></table></div>
+ <div class="ev-list" id="h-liste"></div>
+</section>
+
+<style>
+.rp{background:#fff;color:#111;border-radius:12px;padding:28px;margin-top:16px;font-size:15px}
+.rp h2,.rp h3{color:#111}.rp table td,.rp table th{border-color:#ddd;color:#111}
+.rp .up{color:#15803d}.rp .down{color:#dc2626}
+</style>
+<style>.login{max-width:440px;margin:30px auto;display:grid;gap:12px}.login .gg{display:flex;gap:10px;justify-content:center;align-items:center;background:#fff;color:#111;border-color:#ccc}.sep{text-align:center;color:var(--mute);font-size:13px}.lk{background:none;border:0;color:var(--mute);text-decoration:underline;min-height:36px;padding:0}</style>
+<!-- LOGIN -->
+<section id="v-login" class="hide"><div class="card login">
+ <h2>Connexion</h2><p class="lead" style="margin:0">Suivi des rayons et analyse financière des magasins Halles Market.</p>
+ <button class="gg" id="l-google"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#4285F4" d="M45 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.7-2.1 5-4.4 6.6v5.5h7.1c4.2-3.9 6.5-9.6 6.5-16.1z"/><path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.4l-7.1-5.5c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.5-3.8-12.2-9H4.5v5.7C8.1 41.1 15.5 46 24 46z"/><path fill="#FBBC05" d="M11.8 28.2c-.4-1.3-.7-2.7-.7-4.2s.3-2.9.7-4.2v-5.7H4.5C3 17.1 2 20.4 2 24s1 6.9 2.5 9.9l7.3-5.7z"/><path fill="#EA4335" d="M24 10.8c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3C34.9 4.2 29.9 2 24 2 15.5 2 8.1 6.9 4.5 14.1l7.3 5.7c1.7-5.2 6.5-9 12.2-9z"/></svg>Se connecter avec Google</button>
+ <div class="sep">ou avec ton e-mail</div>
+ <label class="mute" style="font-size:13px">E-mail<input id="l-mail" type="email" autocomplete="email"></label>
+ <label class="mute" style="font-size:13px">Mot de passe<input id="l-pass" type="password" autocomplete="current-password"></label>
+ <button class="pri" id="l-in">Se connecter</button>
+ <button id="l-new">Créer mon compte</button>
+ <button class="lk" id="l-forgot">Mot de passe oublié ?</button>
+ <p class="status" id="l-msg" style="margin:0"></p>
+</div></section>
+
+<!-- ATTENTE -->
+<section id="v-attente" class="hide"><div class="card empty" style="max-width:640px;margin:30px auto"><h2 style="color:var(--ink)">Accès en attente</h2><p>Ta demande d'accès est envoyée au directeur. Dès qu'il t'attribue ton magasin, cette page s'ouvre toute seule.</p></div></section>
+
+<style>.ac{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.ac b{flex:1 1 200px}.ac select{flex:0 1 200px}</style>
+<!-- ACCES -->
+<section id="v-acces" class="hide">
+ <h2>Accès des directeurs</h2>
+ <p class="lead">Chaque directeur voit seulement son magasin. Toi, tu vois les 3. Envoie le lien de l'app au directeur : il crée son compte (Google ou e-mail), et sa demande arrive ici.</p>
+ <div class="card"><h3>Demandes en attente</h3><div id="a-dem"></div></div>
+ <div class="card" style="margin-top:14px"><h3>Directeurs et leur magasin</h3><div id="a-liste"></div></div>
+ <p class="status" id="a-msg" style="margin-top:10px"></p>
+</section>
+
+<!-- RAPPORTS -->
+<section id="v-rapports" class="hide">
+ <h2>Rapports</h2>
+ <p class="lead">Rapports CA et marges sur fond blanc. Télécharge-le, ouvre-le, puis « Imprimer » → « Enregistrer en PDF ». Le rapport d'une évaluation se télécharge depuis l'évaluation.</p>
+ <div class="card row">
+  <label>Mois<select id="r-mois"></select></label>
+  <label>Rapport<select id="r-type"></select></label>
+  <button class="pri" id="r-dl">Télécharger le rapport</button>
+ </div>
+ <p class="status" id="r-msg" style="margin-top:10px"></p>
+ <div class="rp" id="r-apercu"></div>
+</section>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+{
+// ===== constantes =====
+const MOIS=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+const DEPS=[['FRUITS','Fruits'],['LEGUMES','Légumes'],['FRAIS','Frais'],['SURGELE','Surgelé'],['EPICERIE','Épicerie'],['BOISSONS','Boissons'],['HYGIENE','Hygiène (droguerie)'],['CONSOMMABLE','Consommable'],['INFORMATIQUE','Informatique']];
+const NOM=Object.fromEntries(DEPS);const ALLD=DEPS.map(d=>d[0]);
+const SECS=[{k:'FL',nom:'Fruits et Légumes',d:['FRUITS','LEGUMES']},{k:'FRAIS',nom:'Frais et Surgelé',d:['FRAIS','SURGELE']},{k:'SEC',nom:'Sec',d:['EPICERIE','BOISSONS','HYGIENE','CONSOMMABLE','INFORMATIQUE']}];
+const SEC=Object.fromEntries(SECS.map(s=>[s.k,s]));
+const RAPPORTS=[{nom:'Analyse globale',d:ALLD},...SECS.map(s=>({nom:s.nom,d:s.d}))];
+const ALIAS={LEGUME:'LEGUMES',DROGUERIE:'HYGIENE',CONGELATION:'SURGELE',SURGELES:'SURGELE'};
+function checklist(s){const I=[];const p=(c,t)=>I.push({c,t});
+ const A='1. Approche extérieure',M='2. Merchandising',P='3. Personnel',S='4. Sécurité',V='5. PLV / ILV',G='6. Management';
+ ["La zone extérieure à l'entrée du magasin est-elle propre ?",'La réserve extérieure est-elle propre ?','La réserve intérieure est-elle propre ?','Les palettes sont-elles rangées ?','Les zones de réception sont-elles propres et dégagées ?'].forEach(t=>p(A,t));
+ ['Le magasin est-il propre (rayons, allées) ?','La circulation dans les allées est-elle fluide ?','Les implantations sont-elles claires pour le client ?','Les rayons sont-ils pleins (sans rupture) ?','Les promotions sont-elles mises en valeur ?'].forEach(t=>p(M,t));
+ ({FL:['Les porte-affiches sont-ils présents et propres ?','La rotation des produits dans les frigos est-elle correcte ?','Le container et le frigo pastèque sont-ils propres ?','La gestion des pertes est-elle correcte ?','Le contrôle du camion est-il correctement effectué ?','Les fruits et légumes sont-ils bien présentés ?','Absence de produits abîmés ou pourris ?','Un inventaire tournant est-il mis en place ?'],
+  FRAIS:['La rotation des produits en rayon est-elle correcte ?','Les frigos sont-ils propres ?','La gestion des pertes est-elle correcte ?','Le contrôle du camion est-il correctement effectué ?','Les bacs/vitrines sont-ils propres ?','Produits périmés en rayon ?','Un inventaire tournant est-il mis en place ?'],
+  SEC:['La rotation des produits au rayon est-elle correcte ?','La hauteur de la casquette est-elle raisonnable ?','La gestion des pertes est-elle correcte ?','Le contrôle du camion est-il correctement effectué ?','Les produits sont-ils bien présentés ?','Produits périmés en rayon ?','Un inventaire tournant est-il mis en place ?']})[s].forEach(t=>p(M,t));
+ ['La tenue du personnel est-elle correcte et propre ?','Le personnel est-il disponible en rayon ?','Les salariés portent-ils leurs EPI ? (Chaussures / veste magasin)','Le personnel respecte-t-il les horaires ?',"L'ambiance d'équipe est-elle positive ?"].forEach(t=>p(P,t));
+ ['Les issues de secours sont-elles dégagées ?','Les issues de secours sont-elles fonctionnelles ?','Les issues de secours sont-elles propres ?','La trousse de secours est-elle accessible ?','La trousse de secours est-elle à jour ?','Le vestiaire est-il propre et rangé ?','La salle de pause est-elle propre ?','Les engins de manutention sont-ils en bon état ?'].forEach(t=>p(S,t));
+ ({FL:['Tous les prix sont-ils affichés ?','Les stickers sont-ils présents sur les barquettes ?','Les accessoires sont-ils propres ?','Les tables sont-elles propres ?'],
+  FRAIS:['Tous les prix sont-ils affichés ?','Les stickers sont-ils présents sur les barquettes ?','Les accessoires sont-ils propres ?','Les porte-affiches sont-ils présents et propres ?'],
+  SEC:['Tous les prix sont-ils affichés ?','Les stickers sont-ils présents sur les produits ?','Les accessoires sont-ils propres ?','Les porte-affiches sont-ils présents et propres ?']})[s].forEach(t=>p(V,t));
+ ["Les points d'équipe sont-ils réalisés ?",'Les comptes rendus sont-ils disponibles ? (Chaque 3 mois)','Le contrôle des plannings est-il effectué ?',s==='FRAIS'?'Les feuilles hebdomadaires sont-elles remplies correctement ?':'Les feuilles hebdomadaires sont-elles remplies ?','Les objectifs sont-ils communiqués ?'].forEach(t=>p(G,t));
+ return I.map((x,i)=>({...x,o:i+1}))}
+const CL=Object.fromEntries(SECS.map(s=>[s.k,checklist(s.k)]));
+const REP={O:'OUI',N:'NON',A:'À améliorer'};
+
+// ===== outils =====
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const eur=v=>nf.format(v||0)+' €',sg=v=>(v>0?'+':'')+nf.format(v||0),cls=v=>v>0?'up':v<0?'down':'';
+const pct=v=>sg(v)+' %',pts=v=>sg(v)+' pts',evo=(a,p)=>p?(a-p)/p*100:0;
+const ym=(a,m)=>a+'-'+String(m).padStart(2,'0');
+const msg=(i,t)=>{$(i).textContent=t};
+const num=s=>{s=String(s??'').replace(/\s|\u202f|€|%/g,'');if(/,\d{1,2}$/.test(s)||!s.includes('.'))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/,/g,'');const v=parseFloat(s);return isFinite(v)?v:0};
+const fx=v=>v?String(v).replace('.',','):'';
+
+// ===== état =====
+let signed=null,owner=false,me=null,lock=undefined,ACC={},DEM={},db=null,assets=null,mags=[],mag=localGet('mag')||'bonneuil',A={},E={},vue='tableau',sel=null,cur=null,filtre='',aSup=null;
+function localGet(k){try{return localStorage.getItem('hm-'+k)}catch(e){return null}}
+function localSet(k,v){try{localStorage.setItem('hm-'+k,v)}catch(e){}}
+const anaMag=()=>Object.values(A).filter(a=>a.magasin===mag);
+const evMag=()=>Object.values(E).filter(e=>e.magasin===mag);
+const ana=(y)=>A[mag+'_'+y];
+const evOf=(y,s)=>E[mag+'_'+s+'_'+y];
+function moisListe(){const s=new Set([...anaMag().map(a=>ym(a.annee,a.mois)),...evMag().map(e=>ym(e.annee,e.mois))]);return [...s].sort().reverse()}
+const lib=k=>{const [a,m]=k.split('-');return MOIS[+m-1]+' '+a};
+
+// ===== calculs =====
+function calc(a){const r={};for(const k of ALLD){const x=a?.deps?.[k]||{};const caN=+x.caN||0,caP=+x.caP||0,mN=+x.mN||0,mP=+x.mP||0,gN=caN*mN/100,gP=caP*mP/100;r[k]={caN,caP,mN,mP,eCA:evo(caN,caP),eM:mN-mP,gN,gP,dr:gN-gP,vide:!caN&&!caP}}return r}
+function tot(c,ds){const s=f=>ds.reduce((t,d)=>t+c[d][f],0);const caN=s('caN'),caP=s('caP'),gN=s('gN'),gP=s('gP');return{caN,caP,gN,gP,eCA:evo(caN,caP),dr:gN-gP,mN:caN?gN/caN*100:0,mP:caP?gP/caP*100:0}}
+function score(s,rep){const L=CL[s];let t=0,n=0;for(const i of L){const r=rep?.[i.o];if(!r)continue;n++;t+=r==='O'?10:r==='A'?5:0}return n?t/(n*10)*100:null}
+const fsc=v=>v==null?'—':nf.format(v)+' %';
+
+// ===== navigation =====
+const VUES=['tableau','evaluations','ventes','historique','rapports','acces'];
+function show(){let h=(location.hash||'#tableau').slice(1);vue=VUES.includes(h)&&(h!=='acces'||owner)?h:'tableau';
+ const att=signed&&!owner&&lock===null,load=!signed||(!owner&&lock===undefined);$('v-login').classList.toggle('hide',signed!==false);$('who').classList.toggle('hide',!signed);$('v-attente').classList.toggle('hide',!att);document.querySelector('nav').classList.toggle('hide',att||!signed);$('mag').parentElement.classList.toggle('hide',att||!signed);
+ for(const v of VUES)$('v-'+v).classList.toggle('hide',att||load||v!==vue);
+ document.querySelectorAll('nav a').forEach(a=>a.dataset.v===vue?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ if(vue!=='evaluations'||!cur){$('e-form-v').classList.add('hide');$('e-liste-v').classList.remove('hide');if(vue!=='evaluations')cur=null}
+ render()}
+addEventListener('hashchange',show);
+$('e-back').addEventListener('click',e=>{e.preventDefault();cur=null;if(location.hash!=='#evaluations')location.hash='#evaluations';else show()});
+document.querySelector('nav a[data-v=evaluations]').addEventListener('click',()=>{if(location.hash==='#evaluations'&&cur){cur=null;show()}});
+$('mag').addEventListener('change',e=>{mag=e.target.value;localSet('mag',mag);sel=null;cur=null;show()});
+
+function render(){
+ if(!owner&&lock)mag=lock;$('nav-acces').classList.toggle('hide',!owner);$('mag').disabled=!owner;
+ $('mag').innerHTML=(mags.length?mags:[{id:'bonneuil',nom:'Bonneuil'}]).filter(m=>owner||m.id===lock).map(m=>`<option value="${esc(m.id)}">${esc(m.nom)}</option>`).join('');$('mag').value=mag;
+ const L=moisListe();if(!sel||!L.includes(sel))sel=L[0]||null;
+ for(const s of ['t-mois','r-mois']){$(s).innerHTML=L.map(k=>`<option value="${k}">${lib(k)}</option>`).join('');if(sel)$(s).value=sel}
+ if(vue==='tableau')renderTableau();
+ if(vue==='evaluations'&&!cur)renderEvListe();
+ if(vue==='historique')renderHist();
+ if(vue==='rapports')renderRapport();
+ if(vue==='acces')renderAcces();
+}
+
+// ===== tableau de bord =====
+function renderTableau(){
+ $('t-vide').classList.toggle('hide',!!sel);$('t-plein').classList.toggle('hide',!sel);if(!sel)return;
+ const a=ana(sel),c=calc(a),T=tot(c,ALLD),P=a?.anneeComparaison||(+sel.slice(0,4)-1);
+ const scs=SECS.map(s=>{const e=evOf(sel,s.k);return e?score(s.k,e.rep):null}).filter(v=>v!=null);
+ const moy=scs.length?scs.reduce((x,y)=>x+y,0)/scs.length:null;
+ $('t-titre').textContent=`${lib(sel)} — ${mags.find(m=>m.id===mag)?.nom||''}`;
+ $('t-sous').textContent=!a?'Pas encore de chiffres pour ce mois.':T.dr>=0?`Le magasin gagne ${eur(T.dr)} de plus qu'en ${lib(sel).split(' ')[0].toLowerCase()} ${P}.`:`Le magasin gagne ${eur(-T.dr)} de moins qu'en ${lib(sel).split(' ')[0].toLowerCase()} ${P}.`;
+ $('t-kpis').innerHTML=[[`CA HT ${sel.slice(0,4)}`,a?eur(T.caN):'—',''],[`CA HT ${P}`,a?eur(T.caP):'—',''],['Évolution CA',a?pct(T.eCA):'—',cls(T.eCA)],['Différence réelle',a?sg(T.dr)+' €':'—',cls(T.dr)],['Note moyenne des rayons',fsc(moy),'']].map(([l,v,k])=>`<div class="kpi"><span>${l}</span><b class="n ${k}">${v}</b></div>`).join('');
+ $('t-secs').innerHTML=SECS.map(s=>{const e=evOf(sel,s.k),sc=e?score(s.k,e.rep):null,t=tot(c,s.d);
+  const nN=e?CL[s.k].filter(i=>e.rep?.[i.o]==='N').length:0,nA=e?CL[s.k].filter(i=>e.rep?.[i.o]==='A').length:0;
+  return`<div class="sec" style="--c:var(--${s.k})"><h3>${s.nom}${e?.statut==='BROUILLON'?'<span class="badge br">Brouillon</span>':''}</h3>
+  <div><span class="score">${fsc(sc)}</span><div class="mute" style="font-size:13px">${e?`${nN} NON · ${nA} à améliorer`:'Pas d\'évaluation ce mois-ci'}</div></div>
+  <div class="track"><i style="left:0;width:${sc||0}%;background:var(--c)"></i></div>
+  <div class="mini"><span>CA HT</span><b class="n">${a?eur(t.caN):'—'}</b><span>Évol. CA</span><b class="n ${cls(t.eCA)}">${a?pct(t.eCA):'—'}</b><span>Marge</span><b class="n">${a?nf.format(t.mN)+' %':'—'}</b><span>Diff. réelle</span><b class="n ${cls(t.dr)}">${a?sg(t.dr)+' €':'—'}</b></div>
+  <button data-open="${s.k}">${e?'Voir l\'évaluation':'Faire l\'évaluation'}</button></div>`}).join('');
+ const max=Math.max(1,...ALLD.map(k=>Math.abs(c[k].dr)));
+ $('t-bars').innerHTML=a?DEPS.map(([k,n])=>{const v=c[k].dr,w=Math.abs(v)/max*50;return`<div class="bar"><span>${n.split(' ')[0]}</span><div class="track mid"><i style="${v>=0?'left:50%':'right:50%'};width:${w}%;background:${v>=0?'var(--up)':'var(--down)'}"></i></div><span class="n ${cls(v)}">${sg(v)} €</span></div>`}).join(''):'<p class="mute">Pas de chiffres ce mois-ci.</p>';
+ const L=moisListe().filter(k=>k.slice(0,4)===sel.slice(0,4)).sort();
+ $('t-mois-tab').innerHTML=`<tr><th>Mois</th><th>CA HT</th><th>Évol.</th><th>Diff. réelle</th>${SECS.map(s=>`<th>${s.k==='FL'?'F&amp;L':s.nom.split(' ')[0]}</th>`).join('')}</tr>`+L.map(k=>{const x=ana(k),t=tot(calc(x),ALLD);return`<tr><td>${MOIS[+k.slice(5)-1]}</td><td class="n">${x?eur(t.caN):'—'}</td><td class="n ${cls(t.eCA)}">${x?pct(t.eCA):'—'}</td><td class="n ${cls(t.dr)}">${x?sg(t.dr)+' €':'—'}</td>${SECS.map(s=>{const e=evOf(k,s.k);return`<td class="n">${e?nf.format(score(s.k,e.rep)??0):'—'}</td>`}).join('')}</tr>`}).join('');
+}
+$('t-mois').addEventListener('change',e=>{sel=e.target.value;render()});
+$('t-secs').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(!b)return;openEval(b.dataset.open,+sel.slice(0,4),+sel.slice(5))});
+
+// ===== évaluations : liste =====
+$('e-sec').innerHTML=SECS.map(s=>`<option value="${s.k}">${s.nom}</option>`).join('');
+$('e-nm').innerHTML=MOIS.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('');
+{const d=new Date();$('e-nm').value=d.getMonth()+1;$('e-na').value=d.getFullYear()}
+$('e-new').addEventListener('click',()=>openEval($('e-sec').value,+$('e-na').value,+$('e-nm').value));
+function renderEvListe(){
+ $('e-filtre').innerHTML=[['','Tous',''],...SECS.map(s=>[s.k,s.nom,s.k])].map(([k,n,c])=>`<button data-f="${k}" aria-pressed="${filtre===k}" style="--c:${c?`var(--${c})`:'var(--pri)'}">${n}</button>`).join('');
+ const L=evMag().filter(e=>!filtre||e.secteur===filtre).sort((a,b)=>b.annee-a.annee||b.mois-a.mois||a.secteur.localeCompare(b.secteur));
+ $('e-liste').innerHTML=L.length?L.map(e=>{const k=mag+'_'+e.secteur+'_'+ym(e.annee,e.mois),sc=score(e.secteur,e.rep);
+  return`<div class="hl" style="--c:var(--${e.secteur})"><h3>${SEC[e.secteur].nom} — ${MOIS[e.mois-1]} ${e.annee}</h3>${e.statut==='BROUILLON'?'<span class="badge br">Brouillon</span>':''}<span class="n" style="font-size:18px;font-weight:700">${fsc(sc)}</span>
+  <div class="act">${aSup===k?`<span class="confirm">Supprimer cette évaluation ?<button class="pri" data-ok="${k}">Oui</button><button data-non>Non</button></span>`:`<button data-voir="${k}">Ouvrir</button><button data-sup="${k}">Supprimer</button>`}</div></div>`}).join(''):'<div class="card empty">Aucune évaluation pour ce magasin.</div>'}
+$('e-filtre').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){filtre=b.dataset.f;renderEvListe()}});
+$('e-liste').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.voir){const x=E[d.voir];openEval(x.secteur,x.annee,x.mois)}
+ if(d.sup){aSup=d.sup;renderEvListe()}
+ if('non' in d){aSup=null;renderEvListe()}
+ if(d.ok){try{await db.doc('evaluations/'+d.ok).delete();delete E[d.ok];aSup=null;render()}catch(err){aSup=null;msg('status','Suppression impossible : '+(err?.message||err));renderEvListe()}}});
+
+// ===== évaluations : formulaire =====
+function openEval(s,y,m){
+ if(!(y>2000&&m))return msg('status','Choisis le mois et l\'année.');
+ const k=mag+'_'+s+'_'+ym(y,m),e=E[k];
+ cur={id:k,magasin:mag,secteur:s,annee:y,mois:m,statut:e?.statut||'BROUILLON',rep:{...(e?.rep||{})},com:{...(e?.com||{})},photos:JSON.parse(JSON.stringify(e?.photos||{})),existe:!!e};
+ if(location.hash!=='#evaluations')location.hash='#evaluations';
+ $('e-liste-v').classList.add('hide');$('e-form-v').classList.remove('hide');
+ $('e-titre').textContent=`${SEC[s].nom} — ${MOIS[m-1]} ${y}`;$('e-titre').style.color=`var(--${s})`;
+ $('e-statut').textContent=cur.statut==='FINAL'?'Finalisée':'Brouillon';$('e-statut').className='badge'+(cur.statut==='FINAL'?'':' br');
+ const cats=[...new Set(CL[s].map(i=>i.c))];
+ $('e-cats').innerHTML=cats.map(c=>`<div class="cat"><h3>${esc(c)}<small data-cs="${esc(c)}"></small></h3>${CL[s].filter(i=>i.c===c).map(i=>`
+  <div class="it" data-o="${i.o}"><p>${i.o}. ${esc(i.t)}</p>
+  <div class="rep">${['O','N','A'].map(r=>`<button type="button" data-r="${r}" aria-pressed="${cur.rep[i.o]===r}">${REP[r]}</button>`).join('')}</div>
+  <textarea id="c-${i.o}" placeholder="Commentaire / action">${esc(cur.com[i.o]||'')}</textarea>
+  <div class="ph" id="ph-${i.o}"></div></div>`).join('')}</div>`).join('');
+ for(const i of CL[s])renderPhotos(i.o);
+ const a=ana(ym(y,m));
+ $('e-ventes').innerHTML=SEC[s].d.map(d=>{const x=a?.deps?.[d]||{};return`<div class="dep"><h4>${NOM[d]}</h4><div class="f2">
+  <label>CA HT ${y}<input id="v-${d}-caN" inputmode="decimal" value="${fx(x.caN)}"></label><label>CA HT ${y-1}<input id="v-${d}-caP" inputmode="decimal" value="${fx(x.caP)}"></label>
+  <label>Marge ${y} %<input id="v-${d}-mN" inputmode="decimal" value="${fx(x.mN)}"></label><label>Marge ${y-1} %<input id="v-${d}-mP" inputmode="decimal" value="${fx(x.mP)}"></label></div></div>`}).join('');
+ $('e-msg').textContent='';
+ majScore();scrollTo(0,0)}
+function majScore(){if(!cur)return;const sc=score(cur.secteur,cur.rep),L=CL[cur.secteur],n=L.filter(i=>cur.rep[i.o]).length;
+ $('e-tot').innerHTML=`Note : <b class="n">${fsc(sc)}</b> · ${n}/${L.length} points remplis`;
+ document.querySelectorAll('[data-cs]').forEach(el=>{const it=L.filter(i=>i.c===el.dataset.cs);const v=score(cur.secteur,Object.fromEntries(it.map(i=>[i.o,cur.rep[i.o]]).filter(x=>x[1])));el.textContent=fsc(v)})}
+$('e-cats').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(b){const o=b.closest('.it').dataset.o;cur.rep[o]=cur.rep[o]===b.dataset.r?undefined:b.dataset.r;if(!cur.rep[o])delete cur.rep[o];
+  b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',cur.rep[o]===x.dataset.r));majScore();return}
+ const d=e.target.closest('[data-del]');if(d){const [o,j]=d.dataset.del.split(':');cur.photos[o].splice(+j,1);if(!cur.photos[o].length)delete cur.photos[o];renderPhotos(o)}});
+$('e-cats').addEventListener('input',e=>{if(e.target.tagName==='TEXTAREA'){const o=e.target.id.slice(2);const v=e.target.value;if(v.trim())cur.com[o]=v;else delete cur.com[o]}});
+const PH={};async function chargePh(){for(const img of document.querySelectorAll('img[data-ph]')){const id=img.dataset.ph;if(!PH[id]){try{const s=await db.collection('photos').doc(id).get();PH[id]=s.exists?s.data().data:''}catch(e){PH[id]=''}}if(PH[id]&&PH[id].startsWith('data:image/'))img.src=PH[id]}}
+function renderPhotos(o){const L=cur.photos[o]||[];setTimeout(chargePh);$('ph-'+o).innerHTML=L.map((id,j)=>`<figure><img data-ph="${esc(id)}" alt="Photo ${j+1}"><button type="button" data-del="${o}:${j}" aria-label="Retirer la photo">×</button></figure>`).join('')+
+ (L.length<8?`<label>📷 Ajouter une photo<input type="file" accept="image/*" multiple data-up="${o}"></label>`:'')}
+$('e-cats').addEventListener('change',async e=>{const o=e.target.dataset.up;if(!o)return;
+ const files=[...e.target.files].slice(0,8-(cur.photos[o]?.length||0));msg('e-msg','Envoi des photos…');
+ for(const f of files){try{const data=await reduire(f);const r=await db.collection('photos').add({magasin:mag,data,date:new Date().toISOString()});PH[r.id]=data;(cur.photos[o]=cur.photos[o]||[]).push(r.id)}catch(err){msg('e-msg','Photo refusée : '+(err?.message||err))}}
+ renderPhotos(o);msg('e-msg','Photos ajoutées. Pense à enregistrer.')});
+async function reduire(f){const url=URL.createObjectURL(f);try{const im=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url});
+ const k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+ let q=.72,d=c.toDataURL('image/jpeg',q);while(d.length>700000&&q>.3){q-=.12;d=c.toDataURL('image/jpeg',q)}return d}finally{URL.revokeObjectURL(url)}}
+async function saveEval(statut){
+ if(!db)return msg('e-msg','Enregistrement impossible : tu n\'es pas connecté.');
+ const {id,existe,...doc}=cur;doc.statut=statut;doc.score=score(cur.secteur,cur.rep);doc.maj=new Date().toISOString();
+ const btns=[$('e-draft'),$('e-final')];btns.forEach(b=>b.disabled=true);
+ try{await db.doc('evaluations/'+id).set(doc);E[id]=doc;cur.statut=statut;cur.existe=true;
+  // ventes du secteur → analyses
+  const k=ym(cur.annee,cur.mois),aid=mag+'_'+k,old=A[aid];let chg=false;const deps={...(old?.deps||{})};
+  for(const d of SEC[cur.secteur].d){const v={caN:num($(`v-${d}-caN`).value),caP:num($(`v-${d}-caP`).value),mN:num($(`v-${d}-mN`).value),mP:num($(`v-${d}-mP`).value)};
+   const o=deps[d]||{};if(['caN','caP','mN','mP'].some(f=>(+o[f]||0)!==v[f])){chg=true;deps[d]=v}}
+  if(chg&&Object.values(deps).some(x=>x.caN||x.caP)){const nd={magasin:mag,annee:cur.annee,mois:cur.mois,anneeComparaison:old?.anneeComparaison||cur.annee-1,deps,maj:doc.maj};await db.doc('analyses/'+aid).set(nd);A[aid]=nd}
+  $('e-statut').textContent=statut==='FINAL'?'Finalisée':'Brouillon';$('e-statut').className='badge'+(statut==='FINAL'?'':' br');
+  msg('e-msg',statut==='FINAL'?'Évaluation finalisée et enregistrée.':'Brouillon enregistré.')}
+ catch(err){msg('e-msg','Erreur d\'enregistrement : '+(err?.message||err))}finally{btns.forEach(b=>b.disabled=false)}}
+$('e-draft').addEventListener('click',()=>saveEval('BROUILLON'));
+$('e-final').addEventListener('click',()=>saveEval('FINAL'));
+function evalHTML(withImgs){const s=cur.secteur,L=CL[s],sc=score(s,cur.rep),y=cur.annee;
+ const cats=[...new Set(L.map(i=>i.c))];const col={O:'#15803d',N:'#dc2626',A:'#a16207'};
+ const vt=SEC[s].d.map(d=>{const v={caN:num($(`v-${d}-caN`).value),caP:num($(`v-${d}-caP`).value),mN:num($(`v-${d}-mN`).value),mP:num($(`v-${d}-mP`).value)};const gN=v.caN*v.mN/100,gP=v.caP*v.mP/100;
+  return`<tr><td>${NOM[d]}</td><td>${eur(v.caN)}</td><td>${eur(v.caP)}</td><td style="color:${evo(v.caN,v.caP)>=0?'#15803d':'#dc2626'}">${pct(evo(v.caN,v.caP))}</td><td>${nf.format(v.mN)} %</td><td>${nf.format(v.mP)} %</td><td style="color:${gN-gP>=0?'#15803d':'#dc2626'}">${sg(gN-gP)} €</td></tr>`}).join('');
+ return`<h1 style="margin:0;color:#b91c1c">${esc(SEC[s].nom)} — ${MOIS[cur.mois-1]} ${y}</h1><p>HALLES MARKET ${esc(mags.find(m=>m.id===mag)?.nom||'')} · Évaluation du responsable de rayon · Note : <b>${fsc(sc)}</b></p>`+
+ cats.map(c=>`<h3 style="margin:18px 0 6px">${esc(c)}</h3><table>${L.filter(i=>i.c===c).map(i=>{const r=cur.rep[i.o];return`<tr><td style="width:60%">${i.o}. ${esc(i.t)}${cur.com[i.o]?`<br><i style="color:#555">${esc(cur.com[i.o])}</i>`:''}</td><td style="color:${col[r]||'#777'};font-weight:bold">${r?REP[r]:'—'}</td></tr>`}).join('')}</table>`).join('')+
+ `<h3 style="margin:18px 0 6px">Chiffre d'affaires et marges</h3><table><tr><th>Rayon</th><th>CA HT ${y}</th><th>CA HT ${y-1}</th><th>Évol.</th><th>Marge ${y}</th><th>Marge ${y-1}</th><th>Diff. réelle</th></tr>${vt}</table>`}
+const shell=(t,b)=>`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(t)}</title><style>body{font:14px/1.5 Arial,sans-serif;color:#111;background:#fff;max-width:1000px;margin:24px auto;padding:0 20px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #ddd;padding:7px;text-align:right}th:first-child,td:first-child{text-align:left}th{color:#555;font-weight:normal}.sum td{font-weight:bold;background:#f3f4f6}.up{color:#15803d}.down{color:#dc2626}h2{margin:0}</style></head><body>${b}</body></html>`;
+function dl(name,html,box){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download=name.replace(/[^\p{L}\d .-]/gu,'')+'.html';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);msg(box,'Rapport téléchargé. Ouvre-le puis « Imprimer » → « Enregistrer en PDF ».')}
+$('e-dl').addEventListener('click',()=>dl(`Evaluation ${SEC[cur.secteur].nom} ${MOIS[cur.mois-1]} ${cur.annee}`,shell('Évaluation',evalHTML()),'e-msg'));
+function resume(){const s=cur.secteur,L=CL[s];const ls=[`Évaluation ${SEC[s].nom} — ${MOIS[cur.mois-1]} ${cur.annee}`,`Halles Market ${mags.find(m=>m.id===mag)?.nom||''} · Note : ${fsc(score(s,cur.rep))}`,''];
+ for(const r of ['N','A']){const it=L.filter(i=>cur.rep[i.o]===r);if(it.length){ls.push(r==='N'?'NON :':'À améliorer :');for(const i of it)ls.push(`- ${i.t}${cur.com[i.o]?' → '+cur.com[i.o].trim():''}`);ls.push('')}}
+ return ls.join('\n')}
+$('e-mail-go').addEventListener('click',()=>{const to=$('e-mail').value.trim();if(to&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to))return msg('e-mail-msg','Adresse e-mail invalide.');
+ const sub=`Évaluation ${SEC[cur.secteur].nom} — ${MOIS[cur.mois-1]} ${cur.annee}`;location.href=`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(resume().slice(0,1800))}`;
+ msg('e-mail-msg','Si ta messagerie ne s\'ouvre pas, utilise « Copier le résumé » et colle-le dans ton e-mail.')});
+$('e-copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(resume());msg('e-mail-msg','Résumé copié.')}catch(e){msg('e-mail-msg','Copie impossible sur cet appareil.')}});
+
+// ===== CA et marges =====
+$('s-mois').innerHTML=MOIS.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('');
+{const d=new Date();$('s-mois').value=d.getMonth()||12;$('s-annee').value=d.getMonth()?d.getFullYear():d.getFullYear()-1;$('s-anneeP').value=+$('s-annee').value-1}
+$('s-groupes').innerHTML=SECS.map((g,gi)=>`<div class="card groupe"><h3 style="color:var(--${g.k})">${g.nom}<small id="g${gi}"></small></h3><div class="deps">${g.d.map(k=>`
+ <div class="dep"><h4>${NOM[k]}</h4><div class="f2">
+  <label><span class="lN">CA HT</span><input id="${k}-caN" inputmode="decimal"></label><label><span class="lP">CA HT</span><input id="${k}-caP" inputmode="decimal"></label>
+  <label><span class="mN">Marge %</span><input id="${k}-mN" inputmode="decimal"></label><label><span class="mP">Marge %</span><input id="${k}-mP" inputmode="decimal"></label></div>
+  <div class="res" id="${k}-res"></div></div>`).join('')}</div></div>`).join('');
+function labels(){const n=$('s-annee').value,p=$('s-anneeP').value;
+ document.querySelectorAll('.lN').forEach(e=>e.textContent=`CA HT ${n}`);document.querySelectorAll('.lP').forEach(e=>e.textContent=`CA HT ${p}`);
+ document.querySelectorAll('.mN').forEach(e=>e.textContent=`Marge ${n} %`);document.querySelectorAll('.mP').forEach(e=>e.textContent=`Marge ${p} %`);calcSaisie()}
+function lire(){const deps={};for(const k of ALLD)deps[k]={caN:num($(k+'-caN').value),caP:num($(k+'-caP').value),mN:num($(k+'-mN').value),mP:num($(k+'-mP').value)};
+ return{magasin:mag,annee:+$('s-annee').value,mois:+$('s-mois').value,anneeComparaison:+$('s-anneeP').value,deps}}
+function calcSaisie(){const a=lire(),c=calc(a);
+ for(const k of ALLD){const x=c[k];$(k+'-res').innerHTML=x.vide?'':`<span>Évol. CA</span><b class="n ${cls(x.eCA)}">${pct(x.eCA)}</b><span>Évol. marge</span><b class="n ${cls(x.eM)}">${pts(x.eM)}</b><span>Gain ${a.annee}</span><b class="n">${eur(x.gN)}</b><span>Gain ${a.anneeComparaison}</span><b class="n">${eur(x.gP)}</b><div class="dr"><span>Différence réelle</span><b class="n ${cls(x.dr)}">${sg(x.dr)} €</b></div>`}
+ SECS.forEach((g,i)=>{const t=tot(c,g.d);$('g'+i).className=cls(t.dr);$('g'+i).textContent=t.caN||t.caP?`${sg(t.dr)} €`:''});
+ const T=tot(c,ALLD);$('s-tot').innerHTML=`Total : <b class="n">${eur(T.caN)}</b> · Évol. <b class="n ${cls(T.eCA)}">${pct(T.eCA)}</b> · Diff. réelle <b class="n ${cls(T.dr)}">${sg(T.dr)} €</b>`}
+function charger(){const a=A[mag+'_'+ym($('s-annee').value,$('s-mois').value)];for(const k of ALLD){const x=a?.deps?.[k]||{};$(k+'-caN').value=fx(x.caN);$(k+'-caP').value=fx(x.caP);$(k+'-mN').value=fx(x.mN);$(k+'-mP').value=fx(x.mP)}if(a)$('s-anneeP').value=a.anneeComparaison;labels()}
+$('s-mois').addEventListener('change',charger);
+$('s-annee').addEventListener('input',()=>{$('s-anneeP').value=(+$('s-annee').value||0)-1;charger()});
+$('s-anneeP').addEventListener('input',labels);
+document.addEventListener('input',e=>{if(e.target.closest('#s-groupes'))calcSaisie()});
+$('s-vider').addEventListener('click',()=>{for(const k of ALLD)for(const s of ['caN','caP','mN','mP'])$(k+'-'+s).value='';$('s-msgN').textContent=$('s-msgP').textContent='';calcSaisie()});
+$('s-save').addEventListener('click',async()=>{const a=lire();if(!(a.annee>2000&&a.mois))return msg('s-msg','Choisis le mois et l\'année.');
+ if(!ALLD.some(k=>a.deps[k].caN))return msg('s-msg','Remplis au moins un CA de l\'année en cours.');
+ if(!db)return msg('s-msg','Enregistrement impossible : tu n\'es pas connecté.');
+ a.maj=new Date().toISOString();const k=mag+'_'+ym(a.annee,a.mois);
+ try{$('s-save').disabled=true;await db.doc('analyses/'+k).set(a);A[k]=a;sel=ym(a.annee,a.mois);msg('s-msg',`${lib(sel)} enregistré.`);location.hash='#tableau'}
+ catch(e){msg('s-msg','Erreur d\'enregistrement : '+(e?.message||e))}finally{$('s-save').disabled=false}});
+// import PDF Windepa
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const NB='-?\\d{1,3}(?:[ \\u202f\\u00a0]\\d{3})*[.,]\\d{2}';
+const RX=new RegExp(`\\d+\\s+\\d+\\s+([A-ZÉ][A-ZÉ /&-]*?)\\s+(${NB})\\s+(${NB})\\s+(-?[\\d \\u202f\\u00a0]+?)\\s+(-?\\d+[.,]\\d{2})\\s+(${NB})\\s+(-?\\d+[.,]\\d{1,2})`);
+async function lirePdf(file){const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;const lignes=[];let periode='';
+ for(let p=1;p<=pdf.numPages;p++){const tc=await (await pdf.getPage(p)).getTextContent();const parY={};
+  for(const it of tc.items){const y=Math.round(it.transform[5]/3);(parY[y]=parY[y]||[]).push(it)}
+  for(const y of Object.keys(parY).sort((a,b)=>b-a))lignes.push(parY[y].sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ').replace(/\s+/g,' ').trim())}
+ const out={};for(const l of lignes){const pm=l.match(/(\d{2})\/(\d{2})\/(\d{4})\s+au\s+\d{2}\/\d{2}\/\d{4}/);if(pm&&!periode)periode=pm;
+  const m=l.match(RX);if(!m)continue;let n=m[1].trim().toUpperCase();n=ALIAS[n]||n;if(!NOM[n])continue;out[n]={ca:num(m[3]),marge:num(m[7])}}
+ return{out,periode}}
+for(const [inp,cote,box] of [['s-pdfN','N','s-msgN'],['s-pdfP','P','s-msgP']])$(inp).addEventListener('change',async e=>{
+ const f=e.target.files[0];if(!f)return;if(!window.pdfjsLib)return msg(box,'Le lecteur de PDF ne s\'est pas chargé. Tape les chiffres à la main.');
+ msg(box,'Lecture du PDF…');
+ try{const {out,periode}=await lirePdf(f);const ks=Object.keys(out);if(!ks.length)return msg(box,'Aucun rayon trouvé. Vérifie que c\'est bien « Edition des résultats par Départements ».');
+  if(periode&&cote==='N'){$('s-mois').value=+periode[2];$('s-annee').value=periode[3];$('s-anneeP').value=+periode[3]-1}else if(periode)$('s-anneeP').value=periode[3];
+  for(const k of ks){$(k+'-ca'+cote).value=fx(out[k].ca);$(k+'-m'+cote).value=fx(out[k].marge)}
+  labels();msg(box,`${ks.length} rayons importés${periode?' ('+MOIS[+periode[2]-1]+' '+periode[3]+')':''}. Vérifie les chiffres.`)}
+ catch(err){msg(box,'Impossible de lire ce PDF : '+(err?.message||err))}});
+
+// ===== historique =====
+function renderHist(){const L=moisListe();
+ $('h-tab').innerHTML=L.length?`<tr><th>Mois</th><th>CA HT</th><th>Évol. CA</th><th>Diff. réelle</th>${SECS.map(s=>`<th>${s.k==='FL'?'F&amp;L':s.nom.split(' ')[0]}</th>`).join('')}<th></th></tr>`+L.map(k=>{const x=ana(k),t=tot(calc(x),ALLD);
+  return`<tr><td>${lib(k)}</td><td class="n">${x?eur(t.caN):'—'}</td><td class="n ${cls(t.eCA)}">${x?pct(t.eCA):'—'}</td><td class="n ${cls(t.dr)}">${x?sg(t.dr)+' €':'—'}</td>${SECS.map(s=>{const e=evOf(k,s.k);return`<td class="n">${e?fsc(score(s.k,e.rep)):'—'}</td>`}).join('')}<td><button data-m="${k}">Voir</button> <button data-c="${k}">Chiffres</button></td></tr>`}).join(''):'<tr><td class="empty">Rien d\'enregistré pour ce magasin.</td></tr>'}
+$('h-tab').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.m){sel=b.dataset.m;location.hash='#tableau'}
+ if(b.dataset.c){const k=b.dataset.c;$('s-annee').value=k.slice(0,4);$('s-mois').value=+k.slice(5);$('s-anneeP').value=+k.slice(0,4)-1;charger();location.hash='#ventes'}});
+
+// ===== rapports =====
+$('r-type').innerHTML=RAPPORTS.map((r,i)=>`<option value="${i}">${r.nom}</option>`).join('');
+$('r-mois').addEventListener('change',e=>{sel=e.target.value;renderRapport()});$('r-type').addEventListener('change',renderRapport);
+function rapportHTML(a,r){const c=calc(a),y=a.annee,P=a.anneeComparaison,T=tot(c,r.d);
+ const ligne=k=>{const x=c[k];return`<tr><td>${NOM[k]}</td><td class="n">${eur(x.caN)}</td><td class="n">${eur(x.caP)}</td><td class="n ${cls(x.eCA)}">${pct(x.eCA)}</td><td class="n">${nf.format(x.mN)} %</td><td class="n">${nf.format(x.mP)} %</td><td class="n ${cls(x.eM)}">${pts(x.eM)}</td><td class="n ${cls(x.dr)}">${sg(x.dr)} €</td></tr>`};
+ const det=r.d.map(k=>{const x=c[k];return`<h3 style="margin-top:22px">${NOM[k]}</h3><p>CA ${y} : <b>${eur(x.caN)}</b> — CA ${P} : <b>${eur(x.caP)}</b> — Évolution CA : <b class="${cls(x.eCA)}">${pct(x.eCA)}</b><br>Marge ${y} : <b>${nf.format(x.mN)} %</b> — Marge ${P} : <b>${nf.format(x.mP)} %</b> — Évolution marge : <b class="${cls(x.eM)}">${pts(x.eM)}</b><br>Gain ${y} : <b>${eur(x.gN)}</b> (${nf.format(x.caN)} × ${nf.format(x.mN)} %) — Gain ${P} : <b>${eur(x.gP)}</b> (${nf.format(x.caP)} × ${nf.format(x.mP)} %)<br>Différence réelle : <b class="${cls(x.dr)}">${sg(x.dr)} €</b></p>`}).join('');
+ const sc=r.d.length<ALLD.length?'':`<h3 style="margin-top:22px">Notes des évaluations</h3><p>${SECS.map(s=>{const e=evOf(ym(y,a.mois),s.k);return`${s.nom} : <b>${e?fsc(score(s.k,e.rep)):'pas d\'évaluation'}</b>`}).join(' — ')}</p>`;
+ return`<h2>${r.nom} — ${MOIS[a.mois-1]} ${y} vs ${P}</h2><p>HALLES MARKET ${esc(mags.find(m=>m.id===mag)?.nom||'')} · Chiffre d'affaires HT et marges</p>
+ <table style="margin-top:14px"><tr><th>Rayon</th><th>CA ${y}</th><th>CA ${P}</th><th>Évol. CA</th><th>Marge ${y}</th><th>Marge ${P}</th><th>Évol. marge</th><th>Diff. réelle</th></tr>${r.d.map(ligne).join('')}
+ <tr class="sum"><td>Total</td><td class="n">${eur(T.caN)}</td><td class="n">${eur(T.caP)}</td><td class="n ${cls(T.eCA)}">${pct(T.eCA)}</td><td class="n">${nf.format(T.mN)} %</td><td class="n">${nf.format(T.mP)} %</td><td class="n ${cls(T.mN-T.mP)}">${pts(T.mN-T.mP)}</td><td class="n ${cls(T.dr)}">${sg(T.dr)} €</td></tr></table>${sc}${det}`}
+function renderRapport(){const a=sel&&ana(sel);$('r-apercu').innerHTML=a?rapportHTML(a,RAPPORTS[+$('r-type').value]):'<p>Pas de chiffres pour ce mois.</p>'}
+$('r-dl').addEventListener('click',()=>{const a=sel&&ana(sel);if(!a)return;const r=RAPPORTS[+$('r-type').value];dl(`${r.nom} ${lib(sel)}`,shell(r.nom,rapportHTML(a,r)),'r-msg')});
+
+// ===== accès =====
+const nomMag=id=>mags.find(m=>m.id===id)?.nom||id;
+const optMag=v=>mags.map(m=>`<option value="${esc(m.id)}"${m.id===v?' selected':''}>${esc(m.nom)}</option>`).join('');
+async function noms(ids){const p={};for(const i of ids){const x=ACC[i]||DEM[i]||{};p[i]={name:x.nom||'',email:x.email||''}}return p}
+const qui=(p,id)=>esc(p?.[id]?.name||p?.[id]?.email||'Utilisateur '+id.slice(0,6))+(p?.[id]?.email&&p?.[id]?.name?` <span class="mute" style="font-weight:400">${esc(p[id].email)}</span>`:'');
+async function renderAcces(){const di=Object.keys(DEM).filter(i=>!ACC[i]),ai=Object.keys(ACC),p=await noms([...di,...ai]);
+ $('a-dem').innerHTML=di.length?di.map(i=>`<div class="ac"><b>${qui(p,i)}</b><select id="d-${esc(i)}">${optMag()}</select><button class="pri" data-ok="${esc(i)}">Donner l'accès</button><button data-ref="${esc(i)}">Refuser</button></div>`).join(''):'<p class="mute">Aucune demande.</p>';
+ $('a-liste').innerHTML=ai.length?ai.map(i=>`<div class="ac"><b>${qui(p,i)}</b><select data-chg="${esc(i)}">${optMag(ACC[i].magasin)}</select><button data-del="${esc(i)}">Retirer l'accès</button></div>`).join(''):'<p class="mute">Aucun directeur pour l\'instant.</p>'}
+async function donner(id,m){const x=ACC[id]||DEM[id]||{};try{await db.doc('acces/'+id).set({magasin:m,email:x.email||'',nom:x.nom||'',maj:new Date().toISOString()});if(DEM[id])await db.doc('demandes/'+id).delete();msg('a-msg',`Accès donné : ${nomMag(m)}.`)}catch(e){msg('a-msg','Erreur : '+(e?.message||e))}}
+$('v-acces').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.ok)donner(d.ok,$('d-'+d.ok).value);
+ if(d.ref){try{await db.doc('demandes/'+d.ref).delete()}catch(e){msg('a-msg','Erreur : '+(e?.message||e))}}
+ if(d.del){try{await db.doc('acces/'+d.del).delete();msg('a-msg','Accès retiré.')}catch(e){msg('a-msg','Erreur : '+(e?.message||e))}}});
+$('v-acces').addEventListener('change',e=>{const i=e.target.dataset.chg;if(i)donner(i,e.target.value)});
+// ===== démarrage =====
+const CFG={apiKey:"AIzaSyBylK_AYLYuwO9RWL-Pnwn_oe0RuG7FmTc",authDomain:"halles-market-suivi.firebaseapp.com",projectId:"halles-market-suivi",storageBucket:"halles-market-suivi.firebasestorage.app",messagingSenderId:"461861464865",appId:"1:461861464865:web:509f5024c09011dd85ec60"};
+const ADMINS=['alefflive@gmail.com','direction.bonneuil@halles-market.fr'];
+show();labels();
+let unsub=[],dataUnsub=[];const stop=a=>{a.forEach(f=>{try{f()}catch(e){}});a.length=0};
+if(!window.firebase){msg('status','Impossible de charger Firebase. Vérifie ta connexion internet.')}else{
+ firebase.initializeApp(CFG);const auth=firebase.auth();db=firebase.firestore();
+ const lmsg=t=>msg('l-msg',t);
+ const errFr=e=>({'auth/invalid-credential':'E-mail ou mot de passe incorrect.','auth/wrong-password':'Mot de passe incorrect.','auth/user-not-found':'Aucun compte avec cet e-mail.','auth/email-already-in-use':'Un compte existe déjà avec cet e-mail : clique sur « Se connecter ».','auth/weak-password':'Mot de passe trop court (6 caractères minimum).','auth/invalid-email':'Adresse e-mail invalide.','auth/popup-closed-by-user':'Fenêtre Google fermée.','auth/too-many-requests':'Trop d\'essais. Réessaie dans quelques minutes.'})[e?.code]||(e?.message||String(e));
+ $('l-google').addEventListener('click',async()=>{lmsg('');const p=new firebase.auth.GoogleAuthProvider();try{await auth.signInWithPopup(p)}catch(e){if(e?.code==='auth/popup-blocked'||e?.code==='auth/operation-not-supported-in-this-environment')auth.signInWithRedirect(p);else lmsg(errFr(e))}});
+ $('l-in').addEventListener('click',async()=>{lmsg('');try{await auth.signInWithEmailAndPassword($('l-mail').value.trim(),$('l-pass').value)}catch(e){lmsg(errFr(e))}});
+ $('l-new').addEventListener('click',async()=>{lmsg('');try{await auth.createUserWithEmailAndPassword($('l-mail').value.trim(),$('l-pass').value)}catch(e){lmsg(errFr(e))}});
+ $('l-forgot').addEventListener('click',async()=>{const m=$('l-mail').value.trim();if(!m)return lmsg('Tape d\'abord ton e-mail.');try{await auth.sendPasswordResetEmail(m);lmsg('E-mail de réinitialisation envoyé à '+m+'.')}catch(e){lmsg(errFr(e))}});
+ $('logout').addEventListener('click',()=>auth.signOut());
+ const err=e=>msg('status','Erreur de lecture : '+(e?.message||e));
+ function ecouterDonnees(m){stop(dataUnsub);A={};E={};
+  const q=c=>m?db.collection(c).where('magasin','==',m):db.collection(c);
+  dataUnsub.push(q('analyses').onSnapshot(s=>{A={};for(const d of s.docs){const x=d.data();if(x.magasin)A[d.id]=x}fin()},err));
+  dataUnsub.push(q('evaluations').onSnapshot(s=>{E={};for(const d of s.docs)E[d.id]=d.data();fin()},err))}
+ function fin(){msg('status',`${anaMag().length} mois de chiffres · ${evMag().length} évaluations pour ce magasin.`);render()}
+ auth.onAuthStateChanged(u=>{stop(unsub);stop(dataUnsub);A={};E={};ACC={};DEM={};lock=undefined;cur=null;
+  if(!u){signed=false;owner=false;me=null;msg('status','');show();return}
+  signed=true;me=u.uid;owner=ADMINS.includes((u.email||'').toLowerCase())&&u.emailVerified;$('who-mail').textContent=u.email||'';
+  msg('status','Chargement des données…');show();
+  unsub.push(db.collection('magasins').onSnapshot(s=>{mags=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.ordre||0)-(b.ordre||0));if(mags.length&&owner&&!mags.some(m=>m.id===mag))mag=mags[0].id;render()},err));
+  if(owner){ecouterDonnees(null);
+   unsub.push(db.collection('acces').onSnapshot(s=>{ACC={};for(const d of s.docs)ACC[d.id]=d.data();if(vue==='acces')renderAcces()},()=>{}));
+   unsub.push(db.collection('demandes').onSnapshot(s=>{DEM={};for(const d of s.docs)DEM[d.id]=d.data();if(vue==='acces')renderAcces();$('nav-acces').textContent=s.docs.length?`Accès (${s.docs.length})`:'Accès'},()=>{}))}
+  else unsub.push(db.collection('acces').doc(me).onSnapshot(async s=>{const l=s.exists?s.data().magasin:null;
+   if(!l){lock=null;stop(dataUnsub);try{const g=await db.collection('demandes').doc(me).get();if(!g.exists)await db.collection('demandes').doc(me).set({email:u.email||'',nom:u.displayName||'',date:new Date().toISOString()})}catch(e){}}
+   else if(l!==lock){lock=l;mag=l;sel=null;ecouterDonnees(l)}show()},()=>{lock=null;show()}));
+ })}
+}
+</script>
+</body>
+</html>
