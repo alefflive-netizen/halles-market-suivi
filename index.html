@@ -182,7 +182,7 @@ tr.sum td{font-weight:700;background:var(--card2)}
 <!-- VENTES -->
 <section id="v-ventes" class="hide">
  <h2>CA et marges</h2>
- <p class="lead">Tape le CA HT et la marge % de chaque rayon, ou importe les PDF Windepa « Edition des résultats par Départements ». Les calculs se font tout seuls.</p>
+ <p class="lead">Tape le CA <b>HT</b> (jamais le TTC) et la marge % de chaque rayon, ou importe les PDF Windepa « Edition des résultats par Départements ». Les calculs se font tout seuls.</p>
  <div class="card">
   <div class="row">
    <label>Mois<select id="s-mois"></select></label>
@@ -492,7 +492,9 @@ async function lirePdf(file){const pdf=await pdfjsLib.getDocument({data:await fi
  const out={};for(const its of lignes){const l=its.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ').replace(/\s+/g,' ').trim();
   const pm=l.match(/(\d{2})\/(\d{2})\/(\d{4})\s+au\s+\d{2}\/\d{2}\/\d{4}/);if(pm&&!periode)periode=pm;
   const m=l.match(RX);if(!m)continue;
-  let n=m[1].trim().toUpperCase();n=ALIAS[n]||n;if(!NOM[n])continue;out[n]={ca:num(m[3]),marge:num(m[7])}}
+  let n=m[1].trim().toUpperCase();n=ALIAS[n]||n;if(!NOM[n])continue;
+  // Toujours le HT : le PDF donne « CA TTC » puis « CA HT », et le HT n'est jamais le plus grand des deux
+  const ttc=num(m[2]),ht=num(m[3]);out[n]={ca:ht>0&&ttc>0?Math.min(ttc,ht):ht,marge:num(m[7])}}
  const manque=ALLD.filter(k=>!out[k]).map(k=>NOM[k]);
  return{out,periode,manque}}
 for(const [inp,cote,box] of [['s-pdfN','N','s-msgN'],['s-pdfP','P','s-msgP']])$(inp).addEventListener('change',async e=>{
@@ -501,7 +503,7 @@ for(const [inp,cote,box] of [['s-pdfN','N','s-msgN'],['s-pdfP','P','s-msgP']])$(
  try{const {out,periode,manque}=await lirePdf(f);const ks=Object.keys(out);if(!ks.length)return msg(box,'Aucun rayon trouvé. Vérifie que c\'est bien « Edition des résultats par Départements ».');
   if(periode&&cote==='N'){$('s-mois').value=+periode[2];$('s-annee').value=periode[3];$('s-anneeP').value=+periode[3]-1}else if(periode)$('s-anneeP').value=periode[3];
   for(const k of ks){$(k+'-ca'+cote).value=fx(out[k].ca);$(k+'-m'+cote).value=fx(out[k].marge)}
-  labels();msg(box,`${ks.length} rayons importés${periode?' ('+MOIS[+periode[2]-1]+' '+periode[3]+')':''}. ${manque.length?'⚠️ Absents ou non lus dans ce PDF : '+manque.join(', ')+'.':'Tous les rayons sont lus.'} Vérifie les chiffres.`)}
+  labels();msg(box,`${ks.length} rayons importés en HT${periode?' ('+MOIS[+periode[2]-1]+' '+periode[3]+')':''}. ${manque.length?'⚠️ Absents ou non lus dans ce PDF : '+manque.join(', ')+'.':'Tous les rayons sont lus.'} Vérifie les chiffres.`)}
  catch(err){msg(box,'Impossible de lire ce PDF : '+(err?.message||err))}});
 
 // ===== historique =====
