@@ -21,6 +21,7 @@ button.pri{background:var(--pri);border-color:var(--pri);color:#fff}button:disab
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 select,input,textarea{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card2);padding:0 12px;width:100%}
 textarea{padding:10px 12px;min-height:44px;height:44px;resize:vertical}
+#r-annee[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:#fff}
 .scroll{overflow-x:auto}.hide{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -244,7 +245,9 @@ tr.sum td{font-weight:700;background:var(--card2)}
  <h2>Rapports</h2>
  <p class="lead">Rapports CA et marges sur fond blanc. Télécharge-le, ouvre-le, puis « Imprimer » → « Enregistrer en PDF ». Le rapport d'une évaluation se télécharge depuis l'évaluation.</p>
  <div class="card row">
-  <label>Mois<select id="r-mois"></select></label>
+  <button id="r-annee" aria-pressed="false">Année complète</button>
+  <label id="r-lmois">Mois<select id="r-mois"></select></label>
+  <label id="r-lan" class="hide">Année<select id="r-an"></select></label>
   <label>Rapport<select id="r-type"></select></label>
   <button class="pri" id="r-dl">Télécharger le rapport</button>
  </div>
@@ -330,6 +333,7 @@ function render(){
  $('mag').innerHTML=(mags.length?mags:[{id:'bonneuil',nom:'Bonneuil'}]).filter(m=>owner||m.id===lock).map(m=>`<option value="${esc(m.id)}">${esc(m.nom)}</option>`).join('');$('mag').value=mag;
  const L=moisListe();if(!sel||!L.includes(sel))sel=L[0]||null;
  for(const s of ['t-mois','r-mois']){$(s).innerHTML=L.map(k=>`<option value="${k}">${lib(k)}</option>`).join('');if(sel)$(s).value=sel}
+ const ans=[...new Set(anaMag().map(a=>String(a.annee)))].sort().reverse(),av=$('r-an').value;$('r-an').innerHTML=ans.map(y=>`<option>${y}</option>`).join('');if(ans.length)$('r-an').value=ans.includes(av)?av:ans.includes(sel?.slice(0,4))?sel.slice(0,4):ans[0];
  if(vue==='tableau')renderTableau();
  if(vue==='evaluations'&&!cur)renderEvListe();
  if(vue==='historique')renderHist();
@@ -517,15 +521,28 @@ $('h-tab').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 // ===== rapports =====
 $('r-type').innerHTML=RAPPORTS.map((r,i)=>`<option value="${i}">${r.nom}</option>`).join('');
 $('r-mois').addEventListener('change',e=>{sel=e.target.value;renderRapport()});$('r-type').addEventListener('change',renderRapport);
-function rapportHTML(a,r){const c=calc(a),y=a.annee,P=a.anneeComparaison,T=tot(c,r.d);
+// Année complète : on additionne les CA et les gains en euros, puis marge % = gain ÷ CA
+let annuel=false;
+function anneeAna(y){const ms=anaMag().filter(a=>+a.annee===+y).sort((a,b)=>a.mois-b.mois);if(!ms.length)return null;
+ const cs=ms.map(calc),deps={};for(const k of ALLD){const s=f=>cs.reduce((t,c)=>t+c[k][f],0),caN=s('caN'),caP=s('caP');deps[k]={caN,caP,mN:caN?s('gN')/caN*100:0,mP:caP?s('gP')/caP*100:0}}
+ return{annee:+y,anneeComparaison:y-1,deps,ms}}
+function anneeMois(a,r){const L=a.ms.map(x=>({m:x.mois,t:tot(calc(x),r.d)}));const noms=l=>l.map(m=>MOIS[m-1].toLowerCase()).join(', ');
+ const abs=MOIS.map((_,i)=>i+1).filter(m=>!L.some(x=>x.m===m)),sansP=L.filter(x=>!x.t.caP).map(x=>x.m);
+ return{note:(abs.length?`${L.length} mois sur 12. Pas encore de chiffres pour : ${noms(abs)}. `:'Les 12 mois sont remplis. ')+(sansP.length?`Attention, pas de chiffres ${a.anneeComparaison} pour : ${noms(sansP)}.`:`Les deux années sont comparées sur les mêmes mois.`),
+ table:`<h3 style="margin-top:22px">Mois par mois</h3><div class="scroll"><table><tr><th>Mois</th><th>CA ${a.annee}</th><th>CA ${a.anneeComparaison}</th><th>Évol. CA</th><th>Marge ${a.annee}</th><th>Marge ${a.anneeComparaison}</th><th>Évol. marge</th><th>Diff. réelle</th></tr>${L.map(({m,t})=>`<tr><td>${MOIS[m-1]}</td><td class="n">${eur(t.caN)}</td><td class="n">${eur(t.caP)}</td><td class="n ${cls(t.eCA)}">${pct(t.eCA)}</td><td class="n">${nf.format(t.mN)} %</td><td class="n">${nf.format(t.mP)} %</td><td class="n ${cls(t.mN-t.mP)}">${pts(t.mN-t.mP)}</td><td class="n ${cls(t.dr)}">${sg(t.dr)} €</td></tr>`).join('')}</table></div>`}}
+function noteAn(y,s){const v=evMag().filter(e=>+e.annee===+y&&e.secteur===s.k).map(e=>score(s.k,e.rep)).filter(x=>x!=null);return v.length?`${fsc(v.reduce((a,b)=>a+b,0)/v.length)}</b> (moyenne de ${v.length} mois)<b>`:'pas d\'évaluation'}
+function rapportHTML(a,r){const am=a.ms&&anneeMois(a,r),c=calc(a),y=a.annee,P=a.anneeComparaison,T=tot(c,r.d);
  const ligne=k=>{const x=c[k];return`<tr><td>${NOM[k]}</td><td class="n">${eur(x.caN)}</td><td class="n">${eur(x.caP)}</td><td class="n ${cls(x.eCA)}">${pct(x.eCA)}</td><td class="n">${nf.format(x.mN)} %</td><td class="n">${nf.format(x.mP)} %</td><td class="n ${cls(x.eM)}">${pts(x.eM)}</td><td class="n ${cls(x.dr)}">${sg(x.dr)} €</td></tr>`};
  const det=r.d.map(k=>{const x=c[k];return`<h3 style="margin-top:22px">${NOM[k]}</h3><p>CA ${y} : <b>${eur(x.caN)}</b> — CA ${P} : <b>${eur(x.caP)}</b> — Évolution CA : <b class="${cls(x.eCA)}">${pct(x.eCA)}</b><br>Marge ${y} : <b>${nf.format(x.mN)} %</b> — Marge ${P} : <b>${nf.format(x.mP)} %</b> — Évolution marge : <b class="${cls(x.eM)}">${pts(x.eM)}</b><br>Gain ${y} : <b>${eur(x.gN)}</b> (${nf.format(x.caN)} × ${nf.format(x.mN)} %) — Gain ${P} : <b>${eur(x.gP)}</b> (${nf.format(x.caP)} × ${nf.format(x.mP)} %)<br>Différence réelle : <b class="${cls(x.dr)}">${sg(x.dr)} €</b></p>`}).join('');
- const sc=r.d.length<ALLD.length?'':`<h3 style="margin-top:22px">Notes des évaluations</h3><p>${SECS.map(s=>{const e=evOf(ym(y,a.mois),s.k);return`${s.nom} : <b>${e?fsc(score(s.k,e.rep)):'pas d\'évaluation'}</b>`}).join(' — ')}</p>`;
- return`<h2>${r.nom} — ${MOIS[a.mois-1]} ${y} vs ${P}</h2><p>HALLES MARKET ${esc(mags.find(m=>m.id===mag)?.nom||'')} · Chiffre d'affaires HT et marges</p>
+ const sc=r.d.length<ALLD.length?'':`<h3 style="margin-top:22px">Notes des évaluations</h3><p>${SECS.map(s=>{const e=evOf(ym(y,a.mois),s.k);return`${s.nom} : <b>${am?noteAn(y,s):e?fsc(score(s.k,e.rep)):'pas d\'évaluation'}</b>`}).join(' — ')}</p>`;
+ return`<h2>${r.nom} — ${am?'Année':MOIS[a.mois-1]} ${y} vs ${P}</h2><p>HALLES MARKET ${esc(mags.find(m=>m.id===mag)?.nom||'')} · Chiffre d'affaires HT et marges</p>${am?`<p>${am.note}</p>`:''}
  <table style="margin-top:14px"><tr><th>Rayon</th><th>CA ${y}</th><th>CA ${P}</th><th>Évol. CA</th><th>Marge ${y}</th><th>Marge ${P}</th><th>Évol. marge</th><th>Diff. réelle</th></tr>${r.d.map(ligne).join('')}
- <tr class="sum"><td>Total</td><td class="n">${eur(T.caN)}</td><td class="n">${eur(T.caP)}</td><td class="n ${cls(T.eCA)}">${pct(T.eCA)}</td><td class="n">${nf.format(T.mN)} %</td><td class="n">${nf.format(T.mP)} %</td><td class="n ${cls(T.mN-T.mP)}">${pts(T.mN-T.mP)}</td><td class="n ${cls(T.dr)}">${sg(T.dr)} €</td></tr></table>${sc}${det}`}
-function renderRapport(){const a=sel&&ana(sel);$('r-apercu').innerHTML=a?rapportHTML(a,RAPPORTS[+$('r-type').value]):'<p>Pas de chiffres pour ce mois.</p>'}
-$('r-dl').addEventListener('click',()=>{const a=sel&&ana(sel);if(!a)return;const r=RAPPORTS[+$('r-type').value];dl(`${r.nom} ${lib(sel)}`,shell(r.nom,rapportHTML(a,r)),'r-msg')});
+ <tr class="sum"><td>Total</td><td class="n">${eur(T.caN)}</td><td class="n">${eur(T.caP)}</td><td class="n ${cls(T.eCA)}">${pct(T.eCA)}</td><td class="n">${nf.format(T.mN)} %</td><td class="n">${nf.format(T.mP)} %</td><td class="n ${cls(T.mN-T.mP)}">${pts(T.mN-T.mP)}</td><td class="n ${cls(T.dr)}">${sg(T.dr)} €</td></tr></table>${am?am.table:''}${sc}${det}`}
+const rapAna=()=>annuel?anneeAna($('r-an').value):sel&&ana(sel);
+function renderRapport(){const a=rapAna();$('r-annee').setAttribute('aria-pressed',annuel);$('r-lmois').classList.toggle('hide',annuel);$('r-lan').classList.toggle('hide',!annuel);
+ $('r-apercu').innerHTML=a?rapportHTML(a,RAPPORTS[+$('r-type').value]):`<p>Pas de chiffres pour ${annuel?'cette année':'ce mois'}.</p>`}
+$('r-annee').addEventListener('click',()=>{annuel=!annuel;if(annuel&&sel&&[...$('r-an').options].some(o=>o.value===sel.slice(0,4)))$('r-an').value=sel.slice(0,4);renderRapport()});$('r-an').addEventListener('change',renderRapport);
+$('r-dl').addEventListener('click',()=>{const a=rapAna();if(!a)return;const r=RAPPORTS[+$('r-type').value];dl(`${r.nom} ${annuel?'Année '+a.annee:lib(sel)}`,shell(r.nom,rapportHTML(a,r)),'r-msg')});
 
 // ===== accès =====
 const nomMag=id=>mags.find(m=>m.id===id)?.nom||id;
