@@ -1,4 +1,40 @@
 <!DOCTYPE html>
+<!--
+CARTE DU PROJET (à lire en premier ; en cas de différence, le code a raison)
+But : suivi mensuel des magasins Halles Market : ventes HT, marges N / N-1, évaluations des rayons.
+Un seul fichier, publié par GitHub Pages. Règles d'accès aux données : firestore.rules.
+
+ÉCRANS (section v-xxx, adresse #xxx, choisis par show() puis dessinés par render())
+- tableau : renderTableau
+- ventes (Chiffres du mois) : charger, lire, calcSaisie, labels ; import PDF : lirePdf
+- reel (Marge réelle) : renderReel, mLire, mCalc, reel1, calcReel, mProv, mRes
+- comprendre : renderComprendre (toutes les lignes expliquées, du TTC à la marge réelle ; mêmes calculs que reel)
+- excel (Mon Excel) : xLirePdf, xOuvrir, xEcrire, xVoir, xPrendre, xPdfs
+- evaluations : renderEvListe, openEval, majScore, renderPhotos, saveEval, evalHTML, resume
+- rapports : anneeAna, anneeMois, tabAn, enClair, rapportHTML, renderRapport ; téléchargement : shell, dl
+- historique : renderHist
+- acces (administrateurs) : renderAcces, donner ; v-login et v-attente : connexion
+
+DONNÉES (Firestore, écoutées par ecouterDonnees)
+- analyses/{magasin}_{AAAA-MM} : deps[rayon] = caN, caP, mN, mP (N = année, P = année comparée, m = marge en %) ; ttcN, ttcP = total TTC du mois -> A
+- analyses/{magasin}_reel_{année}_1-12 : type "reel", achats et stocks -> R
+- evaluations/{magasin}_{secteur}_{AAAA-MM} : réponses, commentaires, photos -> E ; photos/{id} : images
+- magasins, acces, demandes : magasins et droits. Navigateur : magasin choisi (localStorage), fichier Excel (IndexedDB)
+
+LIENS IMPORTANTS
+- calc (un mois) puis tot (total) servent à tableau, ventes, historique, rapports et reel : tout changement les touche tous
+- saveEval écrit aussi les ventes du secteur dans analyses
+- lignesPdf et RX servent aux deux imports PDF (ventes et excel)
+- DEPS, SECS, ALIAS : rayons de l'appli ; XR, XD : colonnes du fichier Excel
+
+RÈGLES ET PIÈGES
+- toujours HT dans l'appli (le total TTC sert seulement à comprendre) ; Windepa donne TTC puis HT, lirePdf garde le plus petit. L'Excel garde TTC, HT et marge en euros
+- mars 2026 = deux PDF Windepa à additionner : xPdfs le fait, l'import de l'écran ventes ne le fait pas
+- marge réelle : année entière et magasin entier seulement
+- total de marge : additionner les euros puis diviser par les ventes, jamais la moyenne des pourcentages
+- sSale et mSale protègent une saisie non enregistrée : les garder
+- textes venant des utilisateurs : toujours passer par esc()
+-->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -194,7 +230,7 @@ tr.sum td{font-weight:700;background:var(--card2)}
 .dep .res{text-align:end;line-height:1.25}.dep .res small{display:block;font-size:14px}
 #s-groupes .dep label span{display:none}
 #e-ventes .dep,#m-groupes .dep{grid-template-columns:1fr 1fr}#e-ventes .dep h4{grid-column:1/-1}
-.m3{display:grid;grid-template-columns:minmax(120px,1fr) 1fr 1fr;gap:10px;align-items:center}.m3 input{text-align:end}.m3 b{text-align:end}
+#c-res td:first-child{white-space:normal}@media (max-width:640px){#c-res small{font-size:13px!important}#c-res td{font-size:14px}#c-res td.n{padding-left:6px}}.m3{display:grid;grid-template-columns:minmax(120px,1fr) 1fr 1fr;gap:10px;align-items:center}.m3 input{text-align:end}.m3 b{text-align:end}
 #m-TOTAL-res{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
 .imp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
 .drop{color:var(--mute);font-size:16px}.drop b{color:var(--ink);display:block;margin-bottom:4px}
@@ -214,6 +250,8 @@ tr.sum td{font-weight:700;background:var(--card2)}
    <div class="drop"><b>PDF Windepa <span class="yN"></span></b><input type="file" id="s-pdfN" accept="application/pdf"><div id="s-msgN"></div></div>
    <div class="drop"><b>PDF Windepa <span class="yP"></span></b><input type="file" id="s-pdfP" accept="application/pdf"><div id="s-msgP"></div></div>
   </div>
+  <div class="row" id="s-ttc" style="margin-top:14px"><label>Total ventes TTC <span class="yN"></span><input id="s-ttcN" inputmode="decimal"></label><label>Total ventes TTC <span class="yP"></span><input id="s-ttcP" inputmode="decimal"></label></div>
+  <p class="mute" style="margin:12px 0 0;font-size:15px">Le total TTC se remplit avec le PDF. Il sert seulement à l'onglet « Comprendre ».</p>
   <p class="mute" style="margin:12px 0 0;font-size:15px">C'est le document « Edition des résultats par Départements ». Tu peux aussi taper les chiffres à la main.</p>
  </div>
  <div id="s-groupes"></div>
@@ -244,6 +282,14 @@ tr.sum td{font-weight:700;background:var(--card2)}
  <div class="card" style="margin-top:18px"><label style="font-size:13px;color:var(--mute)">Remarque (par exemple : chiffre estimé, stock avant inventaire)<textarea id="m-note"></textarea></label></div>
  <div class="sticky"><div class="tot" id="m-tot"></div><button class="pri" id="m-save">Enregistrer</button></div>
  <p class="status" id="m-msg" style="margin-top:10px"></p>
+</section>
+
+<!-- COMPRENDRE -->
+<section id="v-comprendre" class="hide">
+ <h2>Comprendre les chiffres</h2>
+ <p class="lead" id="c-per"></p>
+ <div class="tete" style="justify-content:flex-start"><div class="pas"><select id="c-an" aria-label="Année"></select></div></div>
+ <div class="card" id="c-res"></div>
 </section>
 
 <!-- HISTORIQUE -->
@@ -352,7 +398,7 @@ const num=s=>{s=String(s??'').replace(/\s|\u202f|€|%/g,'');if(/,\d{1,2}$/.test
 const fx=v=>v?String(v).replace('.',','):'';
 
 // ===== état =====
-let sSale=false,signed=null,owner=false,me=null,lock=undefined,ACC={},DEM={},db=null,assets=null,mags=[],mag=localGet('mag')||'bonneuil',A={},E={},R={},vue='tableau',sel=null,cur=null,filtre='',aSup=null;
+let sSale=false,signed=null,owner=false,me=null,lock=undefined,ACC={},DEM={},db=null,mags=[],mag=localGet('mag')||'bonneuil',A={},E={},R={},vue='tableau',sel=null,cur=null,aSup=null;
 function localGet(k){try{return localStorage.getItem('hm-'+k)}catch(e){return null}}
 function localSet(k,v){try{localStorage.setItem('hm-'+k,v)}catch(e){}}
 const anaMag=()=>Object.values(A).filter(a=>a.magasin===mag);
@@ -369,8 +415,8 @@ function score(s,rep){const L=CL[s];let t=0,n=0;for(const i of L){const r=rep?.[
 const fsc=v=>v==null?'—':nf.format(v)+' %';
 
 // ===== navigation =====
-const GR={tableau:['tableau'],ventes:['ventes','reel','excel'],evaluations:['evaluations'],rapports:['rapports','historique']},NV={ventes:'Chiffres du mois',reel:'Marge réelle',excel:'Mon Excel',rapports:'Rapports',historique:'Historique'};
-const VUES=['tableau','evaluations','ventes','reel','historique','rapports','excel','acces'];
+const GR={tableau:['tableau'],ventes:['ventes','reel','comprendre','excel'],evaluations:['evaluations'],rapports:['rapports','historique']},NV={ventes:'Chiffres du mois',reel:'Marge réelle',comprendre:'Comprendre',excel:'Mon Excel',rapports:'Rapports',historique:'Historique'};
+const VUES=['tableau','evaluations','ventes','reel','comprendre','historique','rapports','excel','acces'];
 function show(){let h=(location.hash||'#tableau').slice(1);vue=VUES.includes(h)&&(h!=='acces'||owner)?h:'tableau';
  const att=signed&&!owner&&lock===null,load=!signed||(!owner&&lock===undefined);$('v-login').classList.toggle('hide',signed!==false);$('who').classList.toggle('hide',!signed);$('v-attente').classList.toggle('hide',!att);$('nav').classList.toggle('hide',att||!signed);$('mag').parentElement.classList.toggle('hide',att||!signed);
  for(const v of VUES)$('v-'+v).classList.toggle('hide',att||load||v!==vue);
@@ -395,6 +441,7 @@ function render(){
  if(vue==='evaluations'&&!cur)renderEvListe();
  if(vue==='ventes'&&!sSale)charger();
  if(vue==='reel')renderReel();
+ if(vue==='comprendre')renderComprendre();
  if(vue==='historique')renderHist();
  if(vue==='rapports')renderRapport();
  if(vue==='acces')renderAcces();
@@ -493,13 +540,13 @@ async function saveEval(statut){
   const k=ym(cur.annee,cur.mois),aid=mag+'_'+k,old=A[aid];let chg=false;const deps={...(old?.deps||{})};
   for(const d of SEC[cur.secteur].d){const v={caN:num($(`v-${d}-caN`).value),caP:num($(`v-${d}-caP`).value),mN:num($(`v-${d}-mN`).value),mP:num($(`v-${d}-mP`).value)};
    const o=deps[d]||{};if(['caN','caP','mN','mP'].some(f=>(+o[f]||0)!==v[f])){chg=true;deps[d]=v}}
-  if(chg&&Object.values(deps).some(x=>x.caN||x.caP)){const nd={magasin:mag,annee:cur.annee,mois:cur.mois,anneeComparaison:old?.anneeComparaison||cur.annee-1,deps,maj:doc.maj};await db.doc('analyses/'+aid).set(nd);A[aid]=nd}
+  if(chg&&Object.values(deps).some(x=>x.caN||x.caP)){const nd={...old,magasin:mag,annee:cur.annee,mois:cur.mois,anneeComparaison:old?.anneeComparaison||cur.annee-1,deps,maj:doc.maj};await db.doc('analyses/'+aid).set(nd);A[aid]=nd}
   $('e-statut').textContent=statut==='FINAL'?'Finalisée':'Brouillon';$('e-statut').className='badge'+(statut==='FINAL'?'':' br');
   msg('e-msg',statut==='FINAL'?'Évaluation finalisée et enregistrée.':'Brouillon enregistré.')}
  catch(err){msg('e-msg','Erreur d\'enregistrement : '+(err?.message||err))}finally{btns.forEach(b=>b.disabled=false)}}
 $('e-draft').addEventListener('click',()=>saveEval('BROUILLON'));
 $('e-final').addEventListener('click',()=>saveEval('FINAL'));
-function evalHTML(withImgs){const s=cur.secteur,L=CL[s],sc=score(s,cur.rep),y=cur.annee;
+function evalHTML(){const s=cur.secteur,L=CL[s],sc=score(s,cur.rep),y=cur.annee;
  const cats=[...new Set(L.map(i=>i.c))];const col={O:'#15803d',N:'#dc2626',A:'#a16207'};
  const vt=SEC[s].d.map(d=>{const v={caN:num($(`v-${d}-caN`).value),caP:num($(`v-${d}-caP`).value),mN:num($(`v-${d}-mN`).value),mP:num($(`v-${d}-mP`).value)};const gN=v.caN*v.mN/100,gP=v.caP*v.mP/100;
   return`<tr><td>${NOM[d]}</td><td>${eur(v.caN)}</td><td>${eur(v.caP)}</td><td style="color:${evo(v.caN,v.caP)>=0?'#15803d':'#dc2626'}">${pct(evo(v.caN,v.caP))}</td><td>${nf.format(v.mN)} %</td><td>${nf.format(v.mP)} %</td><td style="color:${gN-gP>=0?'#15803d':'#dc2626'}">${sg(gN-gP)} €</td></tr>`}).join('');
@@ -527,17 +574,17 @@ function labels(){const n=$('s-annee').value,p=$('s-anneeP').value;
  document.querySelectorAll('.mN').forEach(e=>e.textContent=`Marge ${n} %`);document.querySelectorAll('.mP').forEach(e=>e.textContent=`Marge ${p} %`);
  document.querySelectorAll('.yN').forEach(e=>e.textContent=n);document.querySelectorAll('.yP').forEach(e=>e.textContent=p);calcSaisie()}
 function lire(){const deps={};for(const k of ALLD)deps[k]={caN:num($(k+'-caN').value),caP:num($(k+'-caP').value),mN:num($(k+'-mN').value),mP:num($(k+'-mP').value)};
- return{magasin:mag,annee:+$('s-annee').value,mois:+$('s-mois').value,anneeComparaison:+$('s-anneeP').value,deps}}
+ return{magasin:mag,annee:+$('s-annee').value,mois:+$('s-mois').value,anneeComparaison:+$('s-anneeP').value,ttcN:num($('s-ttcN').value),ttcP:num($('s-ttcP').value),deps}}
 function calcSaisie(){const a=lire(),c=calc(a);
  for(const k of ALLD){const x=c[k];$(k+'-res').innerHTML=x.vide?'':`${eu0(x.gN)}<small class="${cls(x.dr)}">${x.caP?sg0(x.dr):''}</small>`}
  SECS.forEach((g,i)=>{const t=tot(c,g.d);$('g'+i).className=cls(t.dr);$('g'+i).textContent=t.caN&&t.caP?`${sg0(t.dr)} de marge`:''});
  const T=tot(c,ALLD);$('s-tot').innerHTML=T.caN||T.caP?`Ventes <b class="n">${eu0(T.caN)}</b> &nbsp; Il reste <b class="n">${eu0(T.gN)}</b>${T.caP?` &nbsp; soit <b class="n ${cls(T.dr)}">${sg0(T.dr)}</b>`:''}`:'Aucun chiffre pour ce mois.'}
-function charger(){const a=A[mag+'_'+ym($('s-annee').value,$('s-mois').value)];for(const k of ALLD){const x=a?.deps?.[k]||{};$(k+'-caN').value=fx(x.caN);$(k+'-caP').value=fx(x.caP);$(k+'-mN').value=fx(x.mN);$(k+'-mP').value=fx(x.mP)}if(a)$('s-anneeP').value=a.anneeComparaison;labels()}
+function charger(){const a=A[mag+'_'+ym($('s-annee').value,$('s-mois').value)];for(const k of ALLD){const x=a?.deps?.[k]||{};$(k+'-caN').value=fx(x.caN);$(k+'-caP').value=fx(x.caP);$(k+'-mN').value=fx(x.mN);$(k+'-mP').value=fx(x.mP)}for(const t of ['ttcN','ttcP'])$('s-'+t).value=fx(a?.[t]);if(a)$('s-anneeP').value=a.anneeComparaison;labels()}
 $('s-mois').addEventListener('change',()=>{sSale=false;charger()});
 $('s-annee').addEventListener('input',()=>{$('s-anneeP').value=(+$('s-annee').value||0)-1;sSale=false;charger()});
 $('s-anneeP').addEventListener('input',labels);
-document.addEventListener('input',e=>{if(e.target.closest('#s-groupes')){sSale=true;calcSaisie()}});
-$('s-vider').addEventListener('click',()=>{sSale=true;for(const k of ALLD)for(const s of ['caN','caP','mN','mP'])$(k+'-'+s).value='';$('s-msgN').textContent=$('s-msgP').textContent='';calcSaisie()});
+document.addEventListener('input',e=>{if(e.target.closest('#s-groupes,#s-ttc')){sSale=true;calcSaisie()}});
+$('s-vider').addEventListener('click',()=>{sSale=true;for(const k of ALLD)for(const s of ['caN','caP','mN','mP'])$(k+'-'+s).value='';$('s-ttcN').value=$('s-ttcP').value='';$('s-msgN').textContent=$('s-msgP').textContent='';calcSaisie()});
 $('s-save').addEventListener('click',async()=>{const a=lire();if(!(a.annee>2000&&a.mois))return msg('s-msg','Choisis le mois et l\'année.');
  if(!ALLD.some(k=>a.deps[k].caN))return msg('s-msg','Remplis au moins un CA de l\'année en cours.');
  if(!db)return msg('s-msg','Enregistrement impossible : tu n\'es pas connecté.');
@@ -559,7 +606,7 @@ async function lirePdf(file){let periode='';const out={};for(const l of await li
   const m=l.match(RX);if(!m)continue;
   let n=m[1].trim().toUpperCase();n=ALIAS[n]||n;if(!NOM[n])continue;
   // Toujours le HT : le PDF donne « CA TTC » puis « CA HT », et le HT n'est jamais le plus grand des deux
-  const ttc=num(m[2]),ht=num(m[3]);out[n]={ca:ht>0&&ttc>0?Math.min(ttc,ht):ht,marge:num(m[7])}}
+  const ttc=num(m[2]),ht=num(m[3]);out[n]={ttc:Math.max(ttc,ht),ca:ht>0&&ttc>0?Math.min(ttc,ht):ht,marge:num(m[7])}}
  const manque=ALLD.filter(k=>!out[k]).map(k=>NOM[k]);
  return{out,periode,manque}}
 for(const [inp,cote,box] of [['s-pdfN','N','s-msgN'],['s-pdfP','P','s-msgP']])$(inp).addEventListener('change',async e=>{
@@ -572,14 +619,14 @@ for(const [inp,cote,box] of [['s-pdfN','N','s-msgN'],['s-pdfP','P','s-msgP']])$(
     if(cote==='P'&&sSale)return msg(box,`⚠️ Ce PDF est celui ${deM(MOIS[pm-1].toLowerCase())} ${py}, pas ${deM(MOIS[$('s-mois').value-1].toLowerCase())} ${$('s-anneeP').value}. Rien n'a été rempli.`);
     $('s-mois').value=pm;$('s-annee').value=ya;$('s-anneeP').value=ya-1;sSale=false;charger()}}
   for(const k of ks){$(k+'-ca'+cote).value=fx(out[k].ca);$(k+'-m'+cote).value=fx(out[k].marge)}
-  sSale=true;labels();msg(box,`${ks.length} rayons importés en HT${periode?' ('+MOIS[+periode[2]-1]+' '+periode[3]+')':''}. ${manque.length?'⚠️ Absents ou non lus dans ce PDF : '+manque.join(', ')+'.':'Tous les rayons sont lus.'} Vérifie les chiffres.`)}
+  $('s-ttc'+cote).value=fx(ks.reduce((t,k)=>t+out[k].ttc,0).toFixed(2));sSale=true;labels();msg(box,`${ks.length} rayons importés en HT${periode?' ('+MOIS[+periode[2]-1]+' '+periode[3]+')':''}. ${manque.length?'⚠️ Absents ou non lus dans ce PDF : '+manque.join(', ')+'.':'Tous les rayons sont lus.'} Vérifie les chiffres.`)}
  catch(err){msg(box,'Impossible de lire ce PDF : '+(err?.message||err))}});
 
 // ===== Excel : le PDF Windepa remplit la feuille DONNEES du fichier « HALLES MARKET - CHIFFRES » =====
 // Une ligne par mois à partir de la ligne 5 (la première année est lue en A5), trois colonnes par rayon : CA TTC, CA HT, marge €.
 // Fruits et légumes séparés en AH..AM, si le fichier a ces colonnes
 const XR=[['FRUITS','LEGUME','LEGUMES'],['EPICERIE'],['BOISSONS'],['DROGUERIE'],['INFORMATIQUE'],['CONSOMMABLE'],['FRAIS'],['CONGELATION','SURGELE'],['DIVERS','FLEURS']],XD=[['FRUITS'],['LEGUME','LEGUMES']],XM='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
-let xF=null,xH=null,xP={},xOld={};
+let xF=null,xH=null,xP={};
 const xCol=n=>{let s='';for(;n;n=(n-1-(n-1)%26)/26)s=String.fromCharCode(65+(n-1)%26)+s;return s},xLig=(x,y,m)=>{const l=5+(y-x.ya)*12+m-1;if(l<5||l>=5+x.nl)throw Error(`L'année ${y} n'existe pas dans ce fichier Excel.`);return l},ct=v=>Math.round(v*100)/100;
 async function xLirePdf(f){const L=await lignesPdf(f);let per=null,st=null;const T=XR.map(()=>[0,0,0]),D=XD.map(()=>[0,0,0]),inc=[];
  for(const l of L){per=per||l.match(/(\d\d)\/(\d\d)\/(\d{4})\s+au\s+(\d\d)\/(\d\d)\/(\d{4})/);st=st||l.match(new RegExp(`Sous Total\\s*:\\s*(${NB})\\s+(${NB})`));
@@ -634,14 +681,14 @@ $('x-ok').addEventListener('click',async()=>{const ks=Object.keys(xP).sort();if(
 // ===== marge réelle =====
 const CH=[['di','Stock de début'],['ac','Achats'],['df','Stock de fin']];
 let mKey='',mSale=false;const mDraft={};
-const MK=['TOTAL'],mNom=()=>'Magasin entier';
+const MK=['TOTAL'];
 const mG=[`<div class="card groupe"><h3>Achats et stocks du magasin</h3><div class="m3"><span></span><b class="maN"></b><b class="maP"></b>${CH.map(([c,t])=>`<span>${t}</span>`+['N','P'].map(s=>`<input id="m-TOTAL-${c}${s}" inputmode="decimal" placeholder="€ HT" aria-label="${t} ${s==='N'?'année choisie':'année d\'avant'}">`).join('')).join('')}</div><div id="m-TOTAL-res"></div></div>`];
 $('m-groupes').innerHTML=mG[0];
 // l : saisie d'un rayon pour une année ({di,ac,df}), ca et gw : CA HT et gain Windepa de la période
 function reel1(l,ca,gw){const ok=ca>0&&CH.every(([c])=>l?.[c]!=null);if(!ok)return null;const cout=l.di+l.ac-l.df,g=ca-cout;return{ca,cout,g,t:g/ca*100,gw,tw:gw/ca*100,ec:g-gw}}
 function mBase(y,du,au){const ms=anaMag().filter(a=>+a.annee===y&&a.mois>=du&&a.mois<=au);const b={};for(const k of ALLD)b[k]={caN:0,caP:0,gN:0,gP:0};
  for(const a of ms){const c=calc(a);for(const k of ALLD)for(const f of ['caN','caP','gN','gP'])b[k][f]+=c[k][f]}
- b.TOTAL={};for(const f of ['caN','caP','gN','gP'])b.TOTAL[f]=ALLD.reduce((t,k)=>t+b[k][f],0);return{b,ms:ms.map(a=>+a.mois)}}
+ b.TOTAL={};for(const f of ['caN','caP','gN','gP'])b.TOTAL[f]=ALLD.reduce((t,k)=>t+b[k][f],0);for(const s of ['N','P'])b.TOTAL['t'+s]=ms.every(a=>a['ttc'+s])?ms.reduce((t,a)=>t+a['ttc'+s],0):0;return{b,ms:ms.map(a=>+a.mois)}}
 function mLire(){const l={note:mNote()};for(const k of MK){l[k]={N:{},P:{}};for(const s of ['N','P'])for(const [c] of CH){const v=$(`m-${k}-${c}${s}`).value.trim();l[k][s][c]=v===''?null:num(v)}}return l}
 function mNote(){return $('m-note').value.trim()}
 function mRemplir(l){$('m-note').value=l?.note||'';for(const k of MK)for(const s of ['N','P'])for(const [c] of CH){const v=l?.[k]?.[s]?.[c];$(`m-${k}-${c}${s}`).value=v==null?'':String(v).replace('.',',')}}
@@ -654,7 +701,7 @@ const mCalc=(l,y,au)=>{const {b,ms}=mBase(y,1,au),k='TOTAL';return{b:b[k],ms,n:r
 function mProv(y){return Object.values(R).filter(d=>d.magasin===mag&&+d.annee===y&&+d.du===1&&+d.au<12).sort((a,b)=>b.au-a.au).map(d=>({d,x:mCalc(d.l,y,+d.au)})).find(({d,x})=>x.n&&x.ms.length===+d.au)}
 function mRes(y,x,note,titre){const P=y-1,{n,p}=x,mot=v=>v>0?'monté':v<0?'baissé':'resté stable',dg=p?n.g-p.g:0,dc=p?n.ca-p.ca:0;
  const verdict=p?`<p style="font-size:18px;margin:0 0 6px">Ta marge réelle a <b class="${cls(dg)}">${mot(dg)}${dg?` de ${eur(Math.abs(dg))}`:''}</b> par rapport à ${P}.</p><p class="mute" style="margin:0 0 14px">Ton CA a ${mot(dc)}${dc?` de ${eur(Math.abs(dc))} (${pct(evo(n.ca,p.ca))})`:''}. Taux réel : ${nf.format(n.t)} % contre ${nf.format(p.t)} % en ${P}.</p>`:`<p class="mute" style="margin:0 0 14px">Remplis aussi ${P} pour savoir si ta marge réelle a monté ou baissé.</p>`;
- return`<h3>${titre}</h3>${verdict}<div class="scroll"><table><tr><th></th><th>Marge réelle ${y}</th><th>Taux de marque réel</th><th>Taux Windepa</th><th>Écart (démarque possible)</th><th>Marge réelle ${P}</th><th>Évolution</th></tr><tr><td>Magasin entier</td><td class="n">${eur(n.g)}</td><td class="n">${nf.format(n.t)} %</td><td class="n">${nf.format(n.tw)} %</td><td class="n ${cls(n.ec)}">${sg(n.ec)} €</td><td class="n">${p?eur(p.g):'—'}</td><td class="n ${p?cls(dg):''}">${p?sg(dg)+' €':'—'}</td></tr></table></div><p class="mute" style="font-size:13px;margin:10px 0 0">Un écart négatif peut venir de la casse, du vol, des périmés, d'un prix d'achat mal saisi ou d'un stock mal compté.</p>${note?`<p style="margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--card2)"><b>Remarque :</b> ${esc(note)}</p>`:''}`}
+ return`<h3>${titre}</h3>${verdict}<p style="margin:0 0 10px"><a href="#comprendre">Comprendre ces chiffres, ligne par ligne</a></p><div class="scroll"><table><tr><th></th><th>Marge réelle ${y}</th><th>Taux de marque réel</th><th>Taux Windepa</th><th>Écart (démarque possible)</th><th>Marge réelle ${P}</th><th>Évolution</th></tr><tr><td>Magasin entier</td><td class="n">${eur(n.g)}</td><td class="n">${nf.format(n.t)} %</td><td class="n">${nf.format(n.tw)} %</td><td class="n ${cls(n.ec)}">${sg(n.ec)} €</td><td class="n">${p?eur(p.g):'—'}</td><td class="n ${p?cls(dg):''}">${p?sg(dg)+' €':'—'}</td></tr></table></div><p class="mute" style="font-size:13px;margin:10px 0 0">Un écart négatif peut venir de la casse, du vol, des périmés, d'un prix d'achat mal saisi ou d'un stock mal compté.</p>${note?`<p style="margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--card2)"><b>Remarque :</b> ${esc(note)}</p>`:''}`}
 function calcReel(){const y=+$('m-an').value,P=y-1,l=mLire(),x=mCalc(l,y,12),{b,ms}=x;
  document.querySelectorAll('.maN').forEach(e=>e.textContent=y||'');document.querySelectorAll('.maP').forEach(e=>e.textContent=P||'');
  const man=[];for(let m=1;m<=12;m++)if(!ms.includes(m))man.push(`le CA de ${MOIS[m-1].toLowerCase()}`);const plein=!man.length;
@@ -670,6 +717,38 @@ for(const i of ['m-groupes','m-note'])$(i).addEventListener('input',()=>{mSale=t
 $('m-save').addEventListener('click',async()=>{const l=mLire();if(!MK.some(k=>['N','P'].some(s=>CH.some(([c])=>l[k][s][c]!=null))))return msg('m-msg','Remplis les achats et les stocks.');if(!db)return msg('m-msg','Enregistrement impossible : tu n\'es pas connecté.');
  const k=mKey,d={type:'reel',magasin:mag,annee:+$('m-an').value,du:1,au:12,l,maj:new Date().toISOString()};
  try{$('m-save').disabled=true;await db.doc('analyses/'+k).set(d);R[k]=d;delete mDraft[k];if(mKey===k)mSale=false;msg('m-msg','Marge réelle enregistrée.')}catch(e){msg('m-msg','Erreur d\'enregistrement : '+(e?.message||e))}finally{$('m-save').disabled=false}});
+
+// ===== comprendre : toutes les lignes, du TTC à la marge réelle, avec leur explication =====
+function renderComprendre(){const ys=[...new Set(anaMag().map(a=>+a.annee))].sort((a,b)=>b-a),o=+$('c-an').value;$('c-an').innerHTML=ys.map(y=>`<option>${y}</option>`).join('');
+ if(!ys.length){$('c-per').textContent='';$('c-res').innerHTML='<p class="mute" style="margin:0">Pas encore de chiffres pour ce magasin.</p>';return}
+ const y=$('c-an').value=ys.includes(o)?o:ys[0],P=y-1,l12=R[`${mag}_reel_${y}_1-12`]?.l,plein=mCalc(l12,y,12),fini=plein.ms.length===12&&plein.n,v=!fini&&mProv(y),x=v?v.x:plein,l=v?v.d.l:l12,{b,n,p}=x,N=l?.TOTAL?.N,Q=l?.TOTAL?.P,cmp=b.caP>0;
+ $('c-per').textContent=(fini?`Année ${y} entière`:v?`Résultat provisoire, de janvier à ${MOIS[v.d.au-1].toLowerCase()} ${y}`:`${x.ms.length} mois de ${y}, sans la marge réelle`)+(cmp?`, par rapport aux mêmes mois de ${P}.`:'.');
+ const e=v=>v==null?'—':eu0(v),pt=v=>v==null?'—':pts(v),t=v=>v==null?'—':nf.format(v)+' %',ti=t=>`<tr class="sum"><td colspan="4">${t}</td></tr>`;
+ const li=(nom,ex,a,c,f=e,k)=>{const d=a==null||c==null?null:a-c;return`<tr><td><b>${nom}</b><small class="mute" style="display:block;font-size:14px;line-height:1.35;white-space:normal">${ex}</small></td><td class="n">${f(a)}</td><td class="n">${f(c)}</td><td class="n xm ${k&&d!=null?cls(d):''}">${d==null?'—':f===e?sg0(d):pts(d)}</td></tr>`};
+ const c=(f,ok=cmp)=>ok?f:null,tN=b.tN||null,tP=b.tP||null;
+ $('c-res').innerHTML=(n?`<p style="font-size:18px;margin:0 0 14px">Sur 100 € de ventes HT, Windepa affiche <b>${eur(n.tw)}</b> de marge. Avec les vrais achats et les stocks, il reste <b>${eur(n.t)}</b>. La différence est de <b>${eur(Math.abs(n.tw-n.t))}</b>.</p>`:'<p style="margin:0 0 14px">Pour voir la marge réelle, remplis les achats et les stocks dans <a href="#reel">Marge réelle</a>.</p>')+
+ `<div class="scroll"><table><thead><tr><th></th><th>${y}</th><th>${P}</th><th class="xm">Différence</th></tr></thead><tbody>`+
+ ti('1. Les ventes')+
+ li('Ventes TTC','Ce que les clients ont payé en caisse, TVA comprise.',tN,tP,e,1)+
+ li('− TVA','La taxe comprise dans le prix. Le magasin la reverse à l\'État : ce n\'est pas son argent.',tN&&tN-b.caN,tP&&tP-b.caP)+
+ li('= Ventes HT','Les ventes sans la TVA. Toutes les marges se calculent sur ce montant.',b.caN,c(b.caP),e,1)+
+ ti('2. La marge selon Windepa')+
+ li('Marge Windepa','Pour chaque produit vendu : le prix de vente HT moins le prix d\'achat enregistré dans le logiciel.',b.gN,c(b.gP),e,1)+
+ li('Taux Windepa','Marge Windepa ÷ ventes HT.',b.caN?b.gN/b.caN*100:null,c(b.gP/b.caP*100),t,1)+
+ (n?ti('3. La marge réelle')+
+ li('Stock de début','La valeur de la marchandise déjà en magasin au départ.',N.di,Q?.di)+
+ li('+ Achats','Toute la marchandise achetée aux fournisseurs pendant la période.',N.ac,Q?.ac)+
+ li('− Stock de fin','La marchandise encore en magasin à la fin. Elle n\'est pas perdue, donc on l\'enlève.',N.df,Q?.df)+
+ li('= Coût de la marchandise sortie','Tout ce qui est parti du magasin : vendu, mais aussi cassé, périmé ou volé.',n.cout,p?.cout)+
+ li('Marge réelle','Ventes HT moins le coût de la marchandise sortie. Il faut encore payer les salaires, le loyer et les autres charges.',n.g,p?.g,e,1)+
+ li('Taux de marque réel','Marge réelle ÷ ventes HT.',n.t,p?.t,t,1)+
+ ti('4. L\'écart entre les deux')+
+ li('Écart en euros','Marge réelle moins marge Windepa. En négatif, il reste moins que ce que le logiciel affiche.',n.ec,p?.ec,e,1)+
+ li('Écart en points','La même différence, en pourcentage des ventes HT.',n.t-n.tw,p&&p.t-p.tw,pt,1):'')+
+ '</tbody></table></div>'+(tN&&(tP||!cmp)?'':'<p class="mute" style="margin:10px 0 0">Le TTC s\'affiche quand il est rempli pour tous les mois, dans « Chiffres du mois ».</p>')+
+ (n?`<h3 style="margin:20px 0 6px">D'où peut venir l'écart ?</h3><ul style="margin:0;padding-left:20px;line-height:1.6"><li>de la casse, des périmés ou du vol</li><li>d'un prix d'achat mal saisi dans Windepa</li><li>d'une facture oubliée ou comptée deux fois</li><li>d'un stock mal compté ou estimé</li></ul><p style="margin:10px 0 0">L'écart seul ne dit pas laquelle de ces causes est la bonne : ce n'est donc pas un montant de vol.</p>`:'')+
+ (l?.note?`<p style="margin:14px 0 0;padding:10px 12px;border-radius:10px;background:var(--card2)"><b>Remarque :</b> ${esc(l.note)}</p>`:'')}
+$('c-an').addEventListener('change',renderComprendre);
 
 // ===== historique =====
 function renderHist(){const L=moisListe();
