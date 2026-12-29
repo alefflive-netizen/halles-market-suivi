@@ -6,7 +6,9 @@ Un seul fichier, publié par GitHub Pages. Règles d'accès aux données : fires
 
 ÉCRANS (section v-xxx, adresse #xxx, choisis par show() puis dessinés par render())
 - tableau : renderTableau
-- ventes (Chiffres du mois) : charger, lire, calcSaisie, labels ; import PDF : lirePdf
+- ventes (Chiffres du mois) : charger, lire, garde, calcSaisie, labels
+- import (tous les PDF Windepa) : iLire reconnaît le document -> lireMois/docsMois, lireJournal/docsAchats, lireStock, lireArticles ; enregistre et remplit l'Excel (xRemplir)
+- detail (Détail Windepa) : renderDetail ; achats : renderAchats ; stock : renderStock
 - reel (Marge réelle) : renderReel, mLire, mCalc, reel1, calcReel, mProv, mRes
 - comprendre : renderComprendre (toutes les lignes expliquées, du TTC à la marge réelle ; mêmes calculs que reel)
 - excel (Mon Excel) : xLirePdf, xOuvrir, xEcrire, xVoir, xPrendre, xPdfs
@@ -17,6 +19,8 @@ Un seul fichier, publié par GitHub Pages. Règles d'accès aux données : fires
 
 DONNÉES (Firestore, écoutées par ecouterDonnees)
 - analyses/{magasin}_{AAAA-MM} : deps[rayon] = caN, caP, mN, mP (N = année, P = année comparée, m = marge en %) ; ttcN, ttcP = total TTC du mois -> A
+- deps[rayon] garde aussi t, q, g + N/P = TTC, quantité, marge exacte en euros (enlevés si le chiffre est changé à la main) ; autN, autP = Divers et fleurs [ttc, ht, marge, quantité] ; clN, clP = clients
+- analyses/{magasin}_achats_{AAAA-MM}, _stock_{date}, _articles_{du}_{au} : champ type -> W. Les listes sont du JSON en texte (Firestore refuse les listes de listes)
 - analyses/{magasin}_reel_{année}_1-12 : type "reel", achats et stocks -> R
 - evaluations/{magasin}_{secteur}_{AAAA-MM} : réponses, commentaires, photos -> E ; photos/{id} : images
 - magasins, acces, demandes : magasins et droits. Navigateur : magasin choisi (localStorage), fichier Excel (IndexedDB)
@@ -24,12 +28,12 @@ DONNÉES (Firestore, écoutées par ecouterDonnees)
 LIENS IMPORTANTS
 - calc (un mois) puis tot (total) servent à tableau, ventes, historique, rapports et reel : tout changement les touche tous
 - saveEval écrit aussi les ventes du secteur dans analyses
-- lireMois (xLirePdf, lignesPdf, RX) sert aux deux imports PDF, ventes et excel : mois entier, total contrôlé, PDF du même mois additionnés
+- lireMois (xLirePdf, lignesPdf, RX) sert aux pages import et excel : mois entier, total contrôlé, PDF du même mois additionnés
 - DEPS, SECS, ALIAS : rayons de l'appli ; XR, XD : colonnes du fichier Excel
 
 RÈGLES ET PIÈGES
 - toujours HT dans l'appli (le total TTC sert seulement à comprendre) ; Windepa donne TTC puis HT. L'Excel garde TTC, HT et marge en euros
-- mars 2026 = deux PDF Windepa à choisir ensemble pour les additionner
+- mars 2026 = deux PDF Windepa à choisir ensemble pour les additionner ; journal des achats début 2026 = Archives + Windepa ensemble (un import remplace les mois qu'il contient)
 - marge réelle : année entière et magasin entier seulement
 - total de marge : additionner les euros puis diviser par les ventes, jamais la moyenne des pourcentages
 - sSale et mSale protègent une saisie non enregistrée : les garder
@@ -42,25 +46,25 @@ RÈGLES ET PIÈGES
 <title>Halles Market — Suivi magasin</title>
 <meta name="claude:search" content="Application de suivi d'un supermarché qui réunit l'analyse financière mensuelle et les évaluations des responsables de rayon. On y saisit ou importe le CA HT et la marge de chaque rayon, comparés à l'année précédente, et on remplit chaque mois une checklist OUI / NON / À améliorer par secteur avec commentaires et photos. Tableau de bord sombre rouge et gris, historique mois par mois, rapports imprimables et brouillons d'e-mail.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#eef0f2,#14161a);--card:light-dark(#fff,#1e2127);--card2:light-dark(#f4f5f7,#282c34);--line:light-dark(#d5d9df,#3a3f4a);--ink:light-dark(#17191d,#f1f2f4);--mute:light-dark(#555c68,#a9b0bc);--pri:#b3141b;--acc:#ffd400;--up:light-dark(#12703a,#5fd08a);--down:light-dark(#c01820,#ff8a86);--FL:var(--ink);--FRAIS:var(--ink);--SEC:var(--ink);--nav:0px}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15171a);--card:light-dark(#f3f5f6,#1f2226);--card2:light-dark(#e6eaed,#2b2f35);--line:light-dark(#dde2e6,#373c44);--champ:light-dark(#fff,#15171a);--c1:light-dark(#2563a8,#5b9be0);--c2:light-dark(#d98a00,#c98500);--c3:light-dark(#0f8a7a,#2aa392);--ink:light-dark(#17191d,#f1f2f4);--mute:light-dark(#555c68,#a9b0bc);--pri:#b3141b;--acc:#ffd400;--up:light-dark(#12703a,#5fd08a);--down:light-dark(#c01820,#ff8a86);--FL:var(--ink);--FRAIS:var(--ink);--SEC:var(--ink);--nav:0px}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,h4{font-family:Barlow,system-ui,sans-serif;font-weight:700;line-height:1.2;margin:0}
+body{margin:0;background:linear-gradient(var(--pri) 0 160px,var(--bg) 160px);color:var(--ink);font:17px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:Figtree,system-ui,sans-serif;font-weight:700;line-height:1.2;margin:0}
 .n{font-variant-numeric:tabular-nums;white-space:nowrap}
 .up{color:var(--up)}.down{color:var(--down)}.mute{color:var(--mute)}
 button,select,input,textarea{font:inherit;font-size:17px;color:var(--ink)}
-button{min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+button{min-height:44px;padding:0 20px;border-radius:99px;border:1px solid var(--line);background:var(--champ);cursor:pointer;font-weight:600}
 button:hover:not(:disabled){border-color:var(--mute)}
 button.pri{background:var(--pri);border-color:var(--pri);color:#fff}button:disabled{opacity:.45;cursor:default}
 button.lien{border:0;background:none;padding:0 4px;text-decoration:underline;text-underline-offset:3px}
 a{color:inherit;text-underline-offset:3px}
 :focus-visible{outline:3px solid light-dark(#1d5fd1,#8ab8ff);outline-offset:2px}
-select,input,textarea{min-height:44px;border-radius:6px;border:1px solid light-dark(#aab0ba,#5a6170);background:var(--card);padding:0 12px;width:100%}
+select,input,textarea{min-height:46px;border-radius:14px;border:1px solid light-dark(#b4bbc4,#5a6170);background:var(--champ);padding:0 14px;width:100%}
 input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--pri)}
 input[type=file]{border:0;background:none;padding:4px 0;min-height:0}
-::file-selector-button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;margin-inline-end:12px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+::file-selector-button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;margin-inline-end:12px;border-radius:99px;border:1px solid var(--line);background:var(--champ);color:var(--ink);cursor:pointer}
 textarea{padding:10px 12px;height:44px;resize:vertical}
 .scroll{overflow-x:auto}.hide{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -69,29 +73,29 @@ textarea{padding:10px 12px;height:44px;resize:vertical}
 <body>
 
 <style>
-header{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header{background:var(--pri);color:#fff;position:sticky;top:0;z-index:5}
 .hd{max-width:1120px;margin:auto;padding:0 16px;display:flex;gap:8px 24px;align-items:center;min-height:64px}
 .brand{display:flex;gap:10px;align-items:center;text-decoration:none}
-.logo{width:36px;height:36px;border-radius:6px;background:var(--pri);display:grid;place-items:center;color:var(--acc);flex:none}
+.logo{width:38px;height:38px;border-radius:50%;background:var(--acc);display:grid;place-items:center;color:#17191d;flex:none}
 .brand h1{font-size:18px;white-space:nowrap}
-#mag{width:auto;min-width:130px}
-nav#nav{display:flex;gap:4px;margin-inline-end:auto;align-self:stretch}
-nav#nav a{color:var(--mute);text-decoration:none;padding:0 14px;font-weight:600;display:flex;align-items:center;gap:8px;border-bottom:4px solid transparent;border-top:4px solid transparent}
-nav#nav a:hover{color:var(--ink)}
-nav#nav a[aria-current]{color:var(--ink);border-bottom-color:var(--pri)}
+#mag{width:auto;min-width:130px;border-radius:99px;border:0;font-weight:600}
+nav#nav{display:flex;gap:2px;margin-inline-end:auto}
+nav#nav a{color:#fff;text-decoration:none;padding:0 16px;min-height:42px;border-radius:99px;font-weight:600;display:flex;align-items:center;gap:8px}
+nav#nav a:hover{background:rgb(255 255 255/.14)}
+nav#nav a[aria-current]{background:#fff;color:#9c1016}
 nav#nav svg{display:none}
 .cpt{position:relative}.cpt summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;padding:0 6px;white-space:nowrap}.cpt summary::-webkit-details-marker{display:none}
-.cpt>div{position:absolute;right:0;top:50px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;display:grid;gap:10px;width:270px;box-shadow:0 8px 24px rgb(0 0 0/.18)}
+.cpt>div{position:absolute;right:0;top:50px;background:var(--bg);color:var(--ink);border-radius:20px;padding:14px;display:grid;gap:10px;width:270px;box-shadow:0 8px 24px rgb(0 0 0/.18)}
 .cpt a{min-height:44px;display:flex;align-items:center;font-weight:600}
-main{max-width:1120px;margin:auto;padding:24px 16px 90px}
+main{background:var(--bg);border-radius:30px 30px 0 0;margin-top:6px;min-height:100vh;padding:28px max(16px,calc((100% - 1088px)/2)) 90px}
 .sous{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 20px}
-.sous a{text-decoration:none;font-weight:600;min-height:44px;display:flex;align-items:center;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--mute)}
+.sous a{text-decoration:none;font-weight:600;min-height:44px;display:flex;align-items:center;padding:0 18px;border-radius:99px;background:var(--card);color:var(--mute)}
 .sous a[aria-current]{background:light-dark(#17191d,#f1f2f4);border-color:transparent;color:light-dark(#fff,#17191d)}
 .status{font-size:15px;color:var(--mute);margin:0 0 14px}.status:empty{display:none}
-.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px}
+.card{background:var(--card);border-radius:26px;padding:24px}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
 .row>label{flex:1 1 150px;font-size:15px;color:var(--mute)}
-h2{font-size:28px;margin:0 0 4px}
+h2{font-size:31px;letter-spacing:-.02em;margin:0 0 4px}
 h3{font-size:20px;margin:0 0 10px}
 .lead{color:var(--mute);margin:0 0 18px;max-width:70ch}
 table{width:100%;border-collapse:collapse}
@@ -99,36 +103,36 @@ th{font-size:15px;font-weight:500;color:var(--mute);text-align:end;padding:8px;b
 th:first-child,td:first-child{text-align:start}
 td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:end}
 tbody tr:last-child td{border-bottom:0}
-tr.sum td{font-weight:700;background:var(--card2)}
+tr.sum td{font-weight:700;background:var(--card2)}tr.sum td:first-child,#t-ray .s td:first-child{border-radius:14px 0 0 14px}tr.sum td:last-child,#t-ray .s td:last-child{border-radius:0 14px 14px 0}tr.sum td,#t-ray .s td{border-bottom:0}
 .empty{padding:40px 18px;text-align:center;color:var(--mute)}
-.badge{font-size:14px;font-weight:600;padding:2px 9px;border-radius:4px;background:var(--card2);color:var(--mute);align-self:center;white-space:nowrap}
+.badge{font-size:14px;font-weight:600;padding:3px 12px;border-radius:99px;background:var(--card2);color:var(--mute);align-self:center;white-space:nowrap}
 .badge.br{background:var(--acc);color:#17191d}
 .tete{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:center;margin-bottom:16px}.tete h2{margin:0}
-.pas{display:flex;gap:6px}.pas select{width:auto;font-weight:600}.pas button{width:44px;padding:0;font-size:22px;line-height:1}
+.pas{display:flex;gap:6px}.pas select{width:auto;font-weight:600}.pas button{width:46px;height:46px;border-radius:50%;padding:0;font-size:22px;line-height:1}
 /* l'étiquette de prix du rayon : la seule pièce voyante de l'appli */
-.haut{display:grid;grid-template-columns:minmax(300px,5fr) 7fr;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.etiq{background:var(--acc);color:#17191d;padding:22px 24px;display:flex;flex-direction:column;justify-content:center}
-.etiq b{font:800 clamp(52px,7vw,78px)/.95 "Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.01em}
+.haut{display:grid;grid-template-columns:minmax(300px,5fr) 7fr;gap:14px}
+.etiq{background:radial-gradient(circle at 30px 50%,var(--bg) 0 9px,var(--acc) 9.6px);border-radius:80px 30px 30px 80px;color:#17191d;padding:28px 26px 28px 62px;display:flex;flex-direction:column;justify-content:center}
+.etiq b{font:800 clamp(44px,5.6vw,64px)/1 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.035em}
 .etiq b.down{color:#a80f16}.etiq p{margin:0;font-weight:600;font-size:18px;line-height:1.3}.etiq p+b{margin:6px 0 8px}.etiq a{font-weight:700}
-.cle{padding:12px 16px;align-self:center}.cle td{font-size:18px}.cle tr:last-child td{font-weight:700}
-.faire{margin:16px 0 0;padding:0;list-style:none;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--acc);border-radius:8px}
-.faire li button{flex:none}.faire li{display:flex;gap:6px 16px;align-items:center;justify-content:space-between;padding:8px 16px;border-bottom:1px solid var(--line)}.faire li:last-child{border:0}
-.bl{margin-top:16px}
+.cle{padding:14px 22px;background:var(--card);border-radius:30px;display:grid;align-items:center}.cle td{font-size:18px}.cle tr:last-child td{font-weight:700}
+.faire{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.faire li button{flex:none}.faire li{display:flex;gap:6px 16px;align-items:center;justify-content:space-between;padding:8px 8px 8px 22px;border-radius:99px;background:light-dark(#fff6cc,#33301c)}
+.bl{margin-top:16px}.duo{display:grid;grid-template-columns:5fr 7fr;gap:16px;margin-top:16px}.donut{display:flex;gap:22px;align-items:center;flex-wrap:wrap}.donut svg{width:170px;flex:none}.donut ul{list-style:none;margin:0;padding:0;display:grid;gap:12px;flex:1 1 150px}.donut li{display:grid;grid-template-columns:14px 1fr;gap:0 10px;line-height:1.25}.donut li i,.leg i{width:14px;height:14px;border-radius:50%;margin-top:4px}.donut li small{grid-column:2;color:var(--mute);font-size:15px}.leg{display:flex;gap:18px;font-size:15px;color:var(--mute)}.leg span{display:flex;gap:7px}.lig text{font:500 13px Figtree,system-ui,sans-serif;fill:var(--mute)}.lig rect:hover{fill:var(--mute);fill-opacity:.12}
 #t-ray .s td{font-weight:700;background:var(--card2)}#t-ray tr:not(.s) td:first-child{padding-inline-start:24px}
 #t-ray .note{font-weight:500;font-size:15px;min-height:32px;margin-inline-start:6px}
-.div{position:relative;display:block;width:120px;height:14px;margin-inline-start:auto}.div i{position:absolute;top:0;bottom:0;border-radius:2px}.div::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;border-left:1px solid var(--mute)}
+.div{position:relative;display:block;width:120px;height:14px;margin-inline-start:auto}.div i{position:absolute;top:0;bottom:0;border-radius:6px}.div::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;border-left:1px solid var(--mute)}
 .gm{display:grid;grid-template-columns:repeat(12,1fr);gap:4px}
-.gm button{border:0;background:none;padding:4px 0;min-height:0;display:grid;font-weight:500;font-size:15px;border-radius:6px;align-content:end}
-.gm button[aria-pressed=true]{background:var(--card2);font-weight:700;box-shadow:inset 0 -3px var(--pri)}
-.gm .z{position:relative;display:block;height:150px}.gm .z i{position:absolute;left:18%;right:18%;border-radius:2px}.gm .z span{position:absolute;left:0;right:0;font-size:14px;font-variant-numeric:tabular-nums}.gm .z::after{content:"";position:absolute;left:0;right:0;top:var(--y0);border-top:1px solid var(--mute)}
+.gm button{border:0;background:none;padding:4px 0;min-height:0;display:grid;font-weight:500;font-size:15px;border-radius:18px;align-content:end}
+.gm button[aria-pressed=true]{background:var(--card2);font-weight:700}
+.gm .z{position:relative;display:block;height:150px}.gm .z i{position:absolute;left:22%;right:22%;border-radius:8px}.gm .z span{position:absolute;left:0;right:0;font-size:14px;font-variant-numeric:tabular-nums}.gm .z::after{content:"";position:absolute;left:0;right:0;top:var(--y0);border-top:1px solid var(--mute)}
 @media (max-width:820px){
- :root{--nav:64px}body{font-size:17px}
+ :root{--nav:78px}.duo{grid-template-columns:1fr}body{font-size:17px}
  .hd{min-height:56px;gap:10px}.brand{margin-inline-end:auto}.brand h1{display:none}
- nav#nav{position:fixed;inset:auto 0 0 0;height:calc(64px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:var(--card);border-top:1px solid var(--line);margin:0;gap:0;z-index:6}
- nav#nav a{flex:1;flex-direction:column;justify-content:center;gap:2px;padding:0;font-size:14px;border-bottom:0}nav#nav a[aria-current]{border-top-color:var(--pri)}nav#nav svg{display:block}
- main{padding:18px 14px calc(90px + var(--nav))}.card{padding:16px}
+ nav#nav{position:fixed;inset:auto 10px calc(8px + env(safe-area-inset-bottom)) 10px;height:62px;padding:5px;border-radius:99px;background:light-dark(#fff,#2b2f35);box-shadow:0 6px 24px rgb(0 0 0/.22);margin:0;gap:0;z-index:6}
+ nav#nav a{flex:1;flex-direction:column;justify-content:center;gap:1px;padding:0;font-size:12px;letter-spacing:-.01em;color:var(--mute);min-height:0}nav#nav a[aria-current]{background:var(--acc);color:#17191d}nav#nav svg{display:block}
+ main{padding:18px 14px calc(90px + var(--nav))}.card{padding:18px 16px;border-radius:24px}
  .haut{grid-template-columns:1fr}.xm{display:none!important}h2{font-size:25px}
- .cle{padding:8px 10px}.cle td{font-size:17px}td,th{padding-inline:6px}
+ .cle{padding:8px 14px}.sous{flex-wrap:nowrap;overflow-x:auto;margin-inline:-14px;padding-inline:14px;scrollbar-width:none}.sous a{flex:none}.cle td{font-size:17px}td,th{padding-inline:6px}
  .pas{width:100%}.pas select{flex:1}
  .gm{gap:1px}.gm .z span{font-size:12px}.gm button{font-size:13px}
  .sous a{padding:0 12px;font-size:16px}
@@ -142,6 +146,7 @@ tr.sum td{font-weight:700;background:var(--card2)}
   <nav id="nav" aria-label="Menu principal">
    <a href="#tableau" data-g="tableau"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>Accueil</a>
    <a href="#ventes" data-g="ventes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Chiffres</a>
+   <a href="#achats" data-g="achats"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 5h3l2 11h10l2-8H7M9 20h.01M17 20h.01"/></svg>Achats</a>
    <a href="#evaluations" data-g="evaluations"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l2 2 3-3M4 14l2 2 3-3M12 7h8M12 15h8"/></svg>Évaluations</a>
    <a href="#rapports" data-g="rapports"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></svg>Bilans</a>
   </nav>
@@ -161,6 +166,8 @@ tr.sum td{font-weight:700;background:var(--card2)}
  <div id="t-plein">
   <div class="haut"><div class="etiq" id="t-etiq"></div><div class="cle"><table id="t-cle"></table></div></div>
   <ul class="faire" id="t-faire"></ul>
+  <div class="duo"><div class="card"><h3>Où se font les ventes</h3><div class="donut" id="t-donut"></div></div>
+   <div class="card"><h3>Ventes HT, mois par mois</h3><div id="t-courbe"></div></div></div>
   <div class="card bl"><h3>Par rayon</h3><table id="t-ray"></table></div>
   <div class="card bl"><h3 id="t-gt">Mois par mois</h3><p class="mute" style="margin:0 0 6px">Marge gagnée ou perdue par rapport à l'année d'avant, en milliers d'euros. Touche un mois pour l'ouvrir.</p><div class="gm" id="t-gm"></div></div>
  </div>
@@ -168,12 +175,12 @@ tr.sum td{font-weight:700;background:var(--card2)}
 
 <style>
 #e-tab td,#e-tab th{text-align:center}#e-tab td:first-child,#e-tab th:first-child{text-align:start;font-weight:600}
-#e-tab td button{min-width:96px;font-variant-numeric:tabular-nums}#e-tab .vide{border-style:dashed;color:var(--mute);font-weight:500;background:none}
-#e-tab small{display:block;font-weight:500;font-size:13px;line-height:1}
+#e-tab td button{width:66px;height:66px;padding:0;border:0;font-size:16px;font-variant-numeric:tabular-nums;border-radius:50%;background:radial-gradient(closest-side,var(--card) 82%,transparent 84%),conic-gradient(var(--c1) calc(var(--p)*1%),var(--card2) 0)}#e-tab td button.vide{border:2px dashed light-dark(#b4bbc4,#5a6170);color:var(--mute);font-weight:500;background:none}#e-tab td{border-bottom:0;padding-block:6px}
+#e-tab small{display:block;font-weight:500;font-size:11.5px;line-height:1}
 .cat{margin-top:22px}
 .cat>h3{display:flex;gap:10px;align-items:baseline}
 .cat>h3 small{font-size:17px;font-weight:600;margin-inline-start:auto;color:var(--mute)}
-.its{background:var(--card);border:1px solid var(--line);border-radius:8px}
+.its{background:var(--card);border-radius:24px}
 .it{padding:12px 16px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:8px 20px;align-items:center}.it:last-child{border:0}
 .it p{margin:0;font-weight:500}.it textarea,.it .ph{grid-column:1/-1}
 .it:not(.ouv) textarea,.it:not(.ouv) .ph{display:none}.it.ouv .plus{visibility:hidden}
@@ -185,15 +192,15 @@ tr.sum td{font-weight:700;background:var(--card2)}
 .rep button[aria-pressed=true][data-r=A]{background:var(--acc);border-color:var(--acc);color:#17191d}
 .ph{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .ph figure{margin:0;position:relative}
-.ph img{width:72px;height:72px;object-fit:cover;border-radius:6px;display:block}
+.ph img{width:72px;height:72px;object-fit:cover;border-radius:16px;display:block}
 .ph figure button{position:absolute;top:-8px;right:-8px;min-height:28px;width:28px;padding:0;border-radius:99px;font-size:14px}
-.ph label{font-size:16px;display:flex;align-items:center;cursor:pointer;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px}
+.ph label{font-size:16px;display:flex;align-items:center;cursor:pointer;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:99px;background:var(--champ)}
 .ph input{display:none}
-.sticky{position:sticky;bottom:var(--nav);margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;z-index:3;box-shadow:0 -4px 16px rgb(0 0 0/.08)}
+.sticky{position:sticky;bottom:calc(var(--nav) + 8px);margin-top:18px;background:var(--bg);border-radius:28px;padding:12px 14px 12px 24px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;z-index:3;box-shadow:0 4px 26px rgb(0 0 0/.18)}
 .sticky .tot{margin-inline-end:auto;color:var(--mute)}.sticky .tot b{color:var(--ink);font-size:19px}.sticky .tot b.up{color:var(--up)}.sticky .tot b.down{color:var(--down)}
 .mail{display:grid;gap:8px;margin-top:12px}
 .pli{margin-top:16px}.pli>summary{cursor:pointer;font-weight:700;font-size:18px;min-height:44px;display:flex;align-items:center}
-@media (max-width:820px){.it{grid-template-columns:1fr}.rep button{flex:1}.rep .plus{flex:0 0 44px}.sticky{padding:10px 12px}.sticky .tot{flex:1 1 100%}.sticky button{flex:1}#v-evaluations .card{padding-inline:8px}#e-tab td button{min-width:0;width:100%;padding:0 2px;font-size:16px}#e-tab td,#e-tab th{padding-inline:3px}}
+@media (max-width:820px){.it{grid-template-columns:1fr}.rep button{flex:1}.rep .plus{flex:0 0 44px}.sticky{padding:10px 12px}.sticky .tot{flex:1 1 100%}.sticky button{flex:1}#v-evaluations .card{padding-inline:8px}#e-tab td,#e-tab th{padding-inline:3px}}
 </style>
 <!-- EVALUATIONS -->
 <section id="v-evaluations" class="hide">
@@ -232,31 +239,69 @@ tr.sum td{font-weight:700;background:var(--card2)}
 #e-ventes .dep,#m-groupes .dep{grid-template-columns:1fr 1fr}#e-ventes .dep h4{grid-column:1/-1}
 #c-res td:first-child{white-space:normal}@media (max-width:640px){#c-res small{font-size:13px!important}#c-res td{font-size:14px}#c-res td.n{padding-left:6px}}.m3{display:grid;grid-template-columns:minmax(120px,1fr) 1fr 1fr;gap:10px;align-items:center}.m3 input{text-align:end}.m3 b{text-align:end}
 #m-TOTAL-res{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
-.imp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
-.drop{color:var(--mute);font-size:16px}.drop b{color:var(--ink);display:block;margin-bottom:4px}
+
 @media (max-width:820px){.dep.th{display:none}#s-groupes .dep{grid-template-columns:1fr 1fr;padding:14px 0}#s-groupes .dep h4,#s-groupes .dep .res{grid-column:1/-1}#s-groupes .dep label span{display:block}#m-TOTAL-res{grid-template-columns:1fr}}
 </style>
 <!-- VENTES -->
 <section id="v-ventes" class="hide">
  <h2>Chiffres du mois</h2>
- <p class="lead">Choisis le mois, dépose les PDF Windepa, vérifie, puis enregistre. Toujours en <b>HT</b>.</p>
+ <p class="lead">Vérifie ou corrige un mois à la main. Toujours en <b>HT</b>.</p>
  <div class="card">
   <div class="row">
    <label>Mois<select id="s-mois"></select></label>
    <label>Année<input id="s-annee" type="number" inputmode="numeric" min="2020" max="2040"></label>
    <label>Comparée à<input id="s-anneeP" type="number" inputmode="numeric" min="2019" max="2039"></label>
   </div>
-  <div class="imp">
-   <div class="drop"><b>PDF Windepa <span class="yN"></span></b><input type="file" id="s-pdfN" accept="application/pdf" multiple><div id="s-msgN"></div></div>
-   <div class="drop"><b>PDF Windepa <span class="yP"></span></b><input type="file" id="s-pdfP" accept="application/pdf" multiple><div id="s-msgP"></div></div>
-  </div>
-  <div class="row" id="s-ttc" style="margin-top:14px"><label>Total ventes TTC <span class="yN"></span><input id="s-ttcN" inputmode="decimal"></label><label>Total ventes TTC <span class="yP"></span><input id="s-ttcP" inputmode="decimal"></label></div>
-  <p class="mute" style="margin:12px 0 0;font-size:15px">Le total TTC se remplit avec le PDF. Il sert seulement à l'onglet « Comprendre ».</p>
-  <p class="mute" style="margin:12px 0 0;font-size:15px">C'est le document « Edition des résultats par Départements », du premier au dernier jour du mois. S'il y a deux PDF pour un mois (la centrale), choisis les deux ensemble. Tu peux aussi taper les chiffres à la main.</p>
+  <p style="margin:14px 0 0"><a href="#import"><b>Importer les PDF Windepa</b></a> remplit tout ça à ta place.</p>
+  <div class="row" id="s-ttc" style="margin-top:14px"><label>Total ventes TTC <span class="yN"></span><input id="s-ttcN" inputmode="decimal"></label><label>Total ventes TTC <span class="yP"></span><input id="s-ttcP" inputmode="decimal"></label><label>Nombre de clients <span class="yN"></span><input id="s-clN" inputmode="numeric"></label><label>Nombre de clients <span class="yP"></span><input id="s-clP" inputmode="numeric"></label></div>
+  <p class="mute" style="margin:12px 0 0;font-size:15px">Le nombre de clients est dans Windepa, « Fréquentation horaire ». Avec lui, l'accueil montre le panier moyen.</p>
  </div>
  <div id="s-groupes"></div>
  <div class="sticky"><div class="tot" id="s-tot"></div><button id="s-vider">Vider</button><button class="pri" id="s-save">Enregistrer</button></div>
  <p class="status" id="s-msg" style="margin-top:10px"></p>
+</section>
+
+<style>
+.depot{display:grid;justify-items:center;gap:6px;text-align:center;padding:38px 20px;border:2px dashed light-dark(#b4bbc4,#5a6170);border-radius:34px;cursor:pointer;color:var(--mute)}
+.depot b{font-size:21px;color:var(--ink)}.depot input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}.depot.sur,.depot:hover{border-color:var(--c1);background:var(--card)}.depot:focus-within{outline:3px solid var(--c1);outline-offset:3px}
+.docs{list-style:none;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:6px 26px}.docs small{display:block;color:var(--mute);font-size:15px;line-height:1.35}
+.gros{font-size:clamp(32px,4.4vw,46px);font-weight:800;letter-spacing:-.03em;line-height:1.1;display:block}
+.bm{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin-top:14px}.bm span{display:grid;grid-template-rows:20px 130px auto;text-align:center;font-size:14px}.bm i{align-self:end;justify-self:center;width:58%;border-radius:8px;background:var(--c1)}.bm .n{font-size:13px}
+.pr{display:block;height:10px;border-radius:9px;background:var(--card2);min-width:90px}.pr i{display:block;height:100%;border-radius:9px;background:var(--c1)}
+#f-tab td:first-child,#f-corps td,#k-corps td:first-child{overflow-wrap:anywhere}
+@media (max-width:820px){.bm{gap:1px}.bm span{font-size:12px}.bm .n{font-size:11px}#f-corps td,#k-corps td{font-size:15px}#t-ray .s td:nth-child(5){border-radius:0 14px 14px 0}}
+</style>
+<!-- IMPORTER -->
+<section id="v-import" class="hide">
+ <h2>Importer depuis Windepa</h2>
+ <p class="lead">Dépose tes PDF, tous en même temps si tu veux. Le site reconnaît chaque document et le range au bon endroit.</p>
+ <label class="depot" id="i-zone"><b>Choisir ou déposer mes PDF</b><span>Rien n'est enregistré avant que tu aies vérifié.</span><input type="file" id="i-pdf" accept="application/pdf" multiple></label>
+ <p class="status" id="i-lit" role="status" style="margin:14px 0 0"></p>
+ <div class="card hide" id="i-res" style="margin-top:16px"><h3>Vérifie, puis enregistre</h3><div class="scroll"><table id="i-tab"></table></div>
+  <label id="i-xl" class="hide" style="display:flex;gap:10px;align-items:center;min-height:44px;margin-top:10px"><input type="checkbox" id="i-xlo" checked><span>Remplir aussi mon Excel (ferme-le avant)</span></label>
+  <p style="margin:14px 0 0"><button class="pri" id="i-ok">Enregistrer</button></p></div>
+ <p class="status" id="i-msg" role="status" style="margin:12px 0 0"></p>
+ <ul class="docs"><li><b>Résultats par départements</b><small>Un mois complet : ventes TTC et HT, quantités, marges. S'il y a deux PDF pour un mois, dépose les deux ensemble.</small></li><li><b>Journal des achats</b><small>Les factures par fournisseur. Pour début 2026, dépose ensemble celui des Archives et celui de Windepa.</small></li><li><b>État de stock</b><small>La valeur du stock par rayon et les stocks négatifs.</small></li><li><b>État des achats</b><small>Les articles les plus achetés sur la période.</small></li></ul>
+</section>
+
+<!-- DETAIL WINDEPA -->
+<section id="v-detail" class="hide">
+ <div class="tete"><h2>Détail Windepa</h2><div class="pas"><select id="d-per" aria-label="Période"></select><select id="d-an" aria-label="Année affichée"></select></div></div>
+ <p class="lead">Toutes les colonnes du document Windepa, rayon par rayon.</p>
+ <div class="card scroll"><table id="d-tab"></table></div>
+ <p class="mute" id="d-note" style="margin:12px 0 0"></p>
+</section>
+
+<!-- ACHATS -->
+<section id="v-achats" class="hide">
+ <div class="tete"><h2>Achats et fournisseurs</h2><div class="pas"><select id="f-an" aria-label="Année"></select></div></div>
+ <div id="f-corps"></div>
+</section>
+
+<!-- STOCK -->
+<section id="v-stock" class="hide">
+ <div class="tete"><h2>Stock du magasin</h2><div class="pas"><select id="k-date" aria-label="Date du stock"></select></div></div>
+ <div id="k-corps"></div>
 </section>
 
 <!-- EXCEL -->
@@ -301,8 +346,8 @@ tr.sum td{font-weight:700;background:var(--card2)}
 </section>
 
 <style>
-.seg{display:flex}.seg button{border-radius:0}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0;border-left:0}.seg button[aria-pressed=true]{background:light-dark(#17191d,#f1f2f4);color:light-dark(#fff,#17191d)}
-.rp{color-scheme:light;background:#fff;color:#111;border:1px solid var(--line);border-radius:8px;padding:28px;margin-top:16px;font-size:16px}@media (max-width:820px){.rp{padding:16px}}
+.seg{display:flex}.seg button{border-radius:0}.seg button:first-child{border-radius:99px 0 0 99px}.seg button:last-child{border-radius:0 99px 99px 0;border-left:0}.seg button[aria-pressed=true]{background:light-dark(#17191d,#f1f2f4);color:light-dark(#fff,#17191d)}
+.rp{color-scheme:light;background:#fff;color:#111;border:1px solid var(--line);border-radius:26px;padding:30px;margin-top:16px;font-size:16px}@media (max-width:820px){.rp{padding:16px}}
 #h-tab td:first-child button{text-align:start;white-space:nowrap}
 .rp h2,.rp h3{color:#111}.rp table td,.rp table th{border-color:#ddd;color:#111}
 .rp .up{color:#15803d}.rp .down{color:#dc2626}
@@ -398,7 +443,7 @@ const num=s=>{s=String(s??'').replace(/\s|\u202f|€|%/g,'');if(/,\d{1,2}$/.test
 const fx=v=>v?String(v).replace('.',','):'';
 
 // ===== état =====
-let sSale=false,signed=null,owner=false,me=null,lock=undefined,ACC={},DEM={},db=null,mags=[],mag=localGet('mag')||'bonneuil',A={},E={},R={},vue='tableau',sel=null,cur=null,aSup=null;
+let sSale=false,signed=null,owner=false,me=null,lock=undefined,ACC={},DEM={},db=null,mags=[],mag=localGet('mag')||'bonneuil',A={},E={},R={},W={},vue='tableau',sel=null,cur=null,aSup=null;
 function localGet(k){try{return localStorage.getItem('hm-'+k)}catch(e){return null}}
 function localSet(k,v){try{localStorage.setItem('hm-'+k,v)}catch(e){}}
 const anaMag=()=>Object.values(A).filter(a=>a.magasin===mag);
@@ -409,20 +454,20 @@ function moisListe(){const s=new Set([...anaMag().map(a=>ym(a.annee,a.mois)),...
 const lib=k=>{const [a,m]=k.split('-');return MOIS[+m-1]+' '+a};
 
 // ===== calculs =====
-function calc(a){const r={};for(const k of ALLD){const x=a?.deps?.[k]||{};const caN=+x.caN||0,caP=+x.caP||0,mN=+x.mN||0,mP=+x.mP||0,gN=caN*mN/100,gP=caP*mP/100;r[k]={caN,caP,mN,mP,eCA:evo(caN,caP),eM:mN-mP,gN,gP,dr:gN-gP,vide:!caN&&!caP}}return r}
+function calc(a){const r={};for(const k of ALLD){const x=a?.deps?.[k]||{};const caN=+x.caN||0,caP=+x.caP||0,mN=+x.mN||0,mP=+x.mP||0,gN=x.gN??caN*mN/100,gP=x.gP??caP*mP/100;r[k]={caN,caP,mN,mP,eCA:evo(caN,caP),eM:mN-mP,gN,gP,dr:gN-gP,vide:!caN&&!caP}}return r}
 function tot(c,ds){const s=f=>ds.reduce((t,d)=>t+c[d][f],0);const caN=s('caN'),caP=s('caP'),gN=s('gN'),gP=s('gP');return{caN,caP,gN,gP,eCA:evo(caN,caP),dr:gN-gP,mN:caN?gN/caN*100:0,mP:caP?gP/caP*100:0}}
 function score(s,rep){const L=CL[s];let t=0,n=0;for(const i of L){const r=rep?.[i.o];if(!r)continue;n++;t+=r==='O'?10:r==='A'?5:0}return n?t/(n*10)*100:null}
 const fsc=v=>v==null?'—':nf.format(v)+' %';
 
 // ===== navigation =====
-const GR={tableau:['tableau'],ventes:['ventes','reel','comprendre','excel'],evaluations:['evaluations'],rapports:['rapports','historique']},NV={ventes:'Chiffres du mois',reel:'Marge réelle',comprendre:'Comprendre',excel:'Mon Excel',rapports:'Rapports',historique:'Historique'};
-const VUES=['tableau','evaluations','ventes','reel','comprendre','historique','rapports','excel','acces'];
+const GR={tableau:['tableau'],ventes:['ventes','import','detail','excel'],achats:['achats','stock','reel','comprendre'],evaluations:['evaluations'],rapports:['rapports','historique']},NV={ventes:'Chiffres du mois',detail:'Détail Windepa',import:'Importer',achats:'Fournisseurs',stock:'Stock',reel:'Marge réelle',comprendre:'Comprendre',excel:'Mon Excel',rapports:'Rapports',historique:'Historique'};
+const VUES=['tableau','evaluations','ventes','detail','import','achats','stock','reel','comprendre','historique','rapports','excel','acces'];
 function show(){let h=(location.hash||'#tableau').slice(1);vue=VUES.includes(h)&&(h!=='acces'||owner)?h:'tableau';
  const att=signed&&!owner&&lock===null,load=!signed||(!owner&&lock===undefined);$('v-login').classList.toggle('hide',signed!==false);$('who').classList.toggle('hide',!signed);$('v-attente').classList.toggle('hide',!att);$('nav').classList.toggle('hide',att||!signed);$('mag').parentElement.classList.toggle('hide',att||!signed);
  for(const v of VUES)$('v-'+v).classList.toggle('hide',att||load||v!==vue);
  const g=Object.keys(GR).find(k=>GR[k].includes(vue)),sv=g&&GR[g].length>1&&signed&&!att&&!load?GR[g]:[];
  document.querySelectorAll('#nav a').forEach(a=>a.dataset.g===g?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
- $('sous').classList.toggle('hide',!sv.length);$('sous').innerHTML=sv.map(v=>`<a href="#${v}"${v===vue?' aria-current="page"':''}>${NV[v]}</a>`).join('');$('who').open=false;
+ $('sous').classList.toggle('hide',!sv.length);$('sous').innerHTML=sv.map(v=>`<a href="#${v}"${v===vue?' aria-current="page"':''}>${NV[v]}</a>`).join('');$('who').open=false;{const a=$('sous').querySelector('[aria-current]');if(a)$('sous').scrollLeft=a.offsetLeft-80}
  if(vue!=='evaluations'||!cur){$('e-form-v').classList.add('hide');$('e-liste-v').classList.remove('hide');if(vue!=='evaluations')cur=null}
  render()}
 addEventListener('hashchange',show);
@@ -442,12 +487,23 @@ function render(){
  if(vue==='ventes'&&!sSale)charger();
  if(vue==='reel')renderReel();
  if(vue==='comprendre')renderComprendre();
+ if(vue==='detail')renderDetail();
+ if(vue==='achats')renderAchats();
+ if(vue==='stock')renderStock();
  if(vue==='historique')renderHist();
  if(vue==='rapports')renderRapport();
  if(vue==='acces')renderAcces();
 }
 
 // ===== tableau de bord =====
+// deux années en courbes ; toucher ou survoler un mois donne ses deux chiffres
+function courbe(el,y,P,val){const N=val('caN'),Q=val('caP'),V=[...N,...Q].filter(v=>v);if(!V.length){el.innerHTML='';return}
+ const w=Math.max(280,el.clientWidth||600),h=190,g=64,lo=Math.floor(Math.min(...V)/1e5)*1e5,hi=Math.ceil(Math.max(...V)/1e5)*1e5||1,X=i=>g+(w-g-14)*i/11,Y=v=>14+(h-44)*(hi-v)/((hi-lo)||1);
+ const tr=(D,c,e)=>{const pts=D.map((v,i)=>v?[X(i),Y(v)]:null).filter(Boolean);return`<polyline points="${pts.map(p=>p.join()).join(' ')}" fill="none" stroke="${c}" stroke-width="${e}" stroke-linejoin="round" stroke-linecap="round"/>`+pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="${e+1.2}" fill="${c}" stroke="var(--card)" stroke-width="2"/>`).join('')};
+ const M=v=>v>=1e6?nf.format(v/1e6).replace(/0$/,'')+' M€':nf0.format(v/1e3)+' k€',dit=i=>`${MOIS[i]} : ${N[i]?eu0(N[i]):'—'} en ${y}, ${Q[i]?eu0(Q[i]):'—'} en ${P}`,der=N.reduce((d,v,i)=>v?i:d,0);
+ el.innerHTML=`<div class="leg"><span><i style="background:var(--c1)"></i>${y}</span><span><i style="background:light-dark(#9aa3ad,#7d8590)"></i>${P}</span></div><svg class="lig" width="${w}" height="${h}" style="display:block;max-width:100%">${[lo,(lo+hi)/2,hi].map(v=>`<line x1="${g}" x2="${w}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="0" y="${Y(v)+4}">${M(v)}</text>`).join('')}${tr(Q,'light-dark(#9aa3ad,#7d8590)',2)}${tr(N,'var(--c1)',3)}${MOIS.map((m,i)=>`<text x="${X(i)}" y="${h-6}" text-anchor="middle">${m[0]}</text><rect data-i="${i}" x="${X(i)-(w-g)/24}" y="0" width="${(w-g)/12}" height="${h}" fill="transparent"/>`).join('')}</svg><p class="mute n" style="margin:4px 0 0;white-space:normal;font-size:15px" aria-live="polite">${dit(der)}</p>`;
+ const f=e=>{const q=e.target.closest('[data-i]');if(q)el.lastElementChild.textContent=dit(+q.dataset.i)};el.onpointerover=f;el.onclick=f}
+let wPrec=innerWidth;addEventListener('resize',()=>{if(innerWidth!==wPrec){wPrec=innerWidth;if(['tableau','achats'].includes(vue))render()}});
 const deM=m=>(/^[ao]/.test(m)?"d'":'de ')+m;
 const moisP=(k,P)=>MOIS[+k.slice(5)-1].toLowerCase()+' '+P;
 function renderTableau(){
@@ -457,9 +513,11 @@ function renderTableau(){
  $('t-etiq').innerHTML=!a?`<p>Pas encore de chiffres pour ${lib(sel).toLowerCase()}. <a href="#ventes">Les remplir</a></p>`:!cmp?`<p>Il reste, une fois la marchandise payée</p><b>${eu0(T.gN)}</b><p>Pas de chiffres ${P} pour comparer.</p>`:
   `<p>Marge ${deM(MOIS[+sel.slice(5)-1].toLowerCase())}</p><b class="${T.dr<0?'down':''}">${sg0(T.dr)}</b><p>par rapport à ${moisP(sel,P)}</p>`;
  const l=(t,n,p,d,v)=>`<tr><td>${t}</td><td class="n">${n}</td><td class="n mute xm">${p}</td><td class="n ${cls(v)}">${d}</td></tr>`;
- $('t-cle').innerHTML=a?`<thead><tr><th></th><th>${y}</th><th class="xm">${P}</th><th>Écart</th></tr></thead><tbody>`+l('Ventes HT',eu0(T.caN),cmp?eu0(T.caP):'—',cmp?sp1(T.eCA)+' %':'—',cmp?T.eCA:0)+l('Marge',p1(T.mN),cmp?p1(T.mP):'—',cmp?sp1(T.mN-T.mP)+' pt':'—',cmp?T.mN-T.mP:0)+l('Il reste<small class="mute" style="display:block;font-weight:400;font-size:14px;line-height:1.2">ventes moins marchandise</small>',eu0(T.gN),cmp?eu0(T.gP):'—',cmp?sg0(T.dr):'—',cmp?T.dr:0)+'</tbody>':'';
+ $('t-cle').innerHTML=a?`<thead><tr><th></th><th>${y}</th><th class="xm">${P}</th><th>Écart</th></tr></thead><tbody>`+l('Ventes HT',eu0(T.caN),cmp?eu0(T.caP):'—',cmp?sp1(T.eCA)+' %':'—',cmp?T.eCA:0)+l('Marge',p1(T.mN),cmp?p1(T.mP):'—',cmp?sp1(T.mN-T.mP)+' pt':'—',cmp?T.mN-T.mP:0)+l('Il reste<small class="mute" style="display:block;font-weight:400;font-size:14px;line-height:1.2">ventes moins marchandise</small>',eu0(T.gN),cmp?eu0(T.gP):'—',cmp?sg0(T.dr):'—',cmp?T.dr:0)+(a.clN&&a.ttcN?l('Clients',nf0.format(a.clN),a.clP?nf0.format(a.clP):'—',a.clP?sp1(evo(a.clN,a.clP))+' %':'—',a.clP?a.clN-a.clP:0)+l('Panier moyen TTC',eur(a.ttcN/a.clN),a.clP&&a.ttcP?eur(a.ttcP/a.clP):'—',a.clP&&a.ttcP?sg(a.ttcN/a.clN-a.ttcP/a.clP)+' €':'—',a.clP&&a.ttcP?a.ttcN/a.clN-a.ttcP/a.clP:0):'')+'</tbody>':'';
+ if(a){let o=25;const S=SECS.map((s,i)=>({nom:s.nom,t:tot(c,s.d),i:i+1}));$('t-donut').innerHTML=`<svg viewBox="0 0 42 42" role="img" aria-label="${S.map(x=>x.nom+' '+p1(x.t.caN/T.caN*100)).join(', ')}">${S.map(x=>{const v=T.caN?x.t.caN/T.caN*100:0,q=`<circle cx="21" cy="21" r="15.915" fill="none" stroke="var(--c${x.i})" stroke-width="7" stroke-dasharray="${Math.max(0,v-1)} ${101-v}" stroke-dashoffset="${o}"><title>${x.nom} : ${p1(v)}</title></circle>`;o-=v;return q}).join('')}</svg><ul>${S.map(x=>`<li><i style="background:var(--c${x.i})"></i><b>${x.nom}</b><small class="n">${T.caN?p1(x.t.caN/T.caN*100):'—'}, soit ${eu0(x.t.caN)}</small></li>`).join('')}</ul>`}else $('t-donut').innerHTML='<p class="mute" style="margin:0">Pas de chiffres ce mois-ci.</p>';
+ courbe($('t-courbe'),y,P,f=>MOIS.map((_,i)=>{const x=ana(ym(y,i+1));return x&&tot(calc(x),ALLD)[f]||null}));
  const F=[],d=new Date(),dk=d.getMonth()?ym(d.getFullYear(),d.getMonth()):ym(d.getFullYear()-1,12);
- if(!ana(dk))F.push([`Chiffres ${deM(lib(dk).toLowerCase())} à remplir`,`<button data-ch="${dk}">Remplir</button>`]);
+ if(!ana(dk))F.push([`Chiffres ${deM(lib(dk).toLowerCase())} à remplir`,`<button data-imp>Importer</button>`]);
  for(const s of SECS){const e=evOf(sel,s.k);if(!e)F.push([`Évaluation ${s.nom} pas encore faite`,`<button data-open="${s.k}">Faire</button>`]);else if(e.statut==='BROUILLON')F.push([`Évaluation ${s.nom} commencée, à finaliser`,`<button data-open="${s.k}">Continuer</button>`])}
  $('t-faire').classList.toggle('hide',!F.length);$('t-faire').innerHTML=F.map(([t,b])=>`<li><span>${t}</span>${b}</li>`).join('');
  const max=Math.max(1,...ALLD.map(k=>Math.abs(c[k].dr)),...SECS.map(s=>Math.abs(tot(c,s.d).dr)));
@@ -475,14 +533,14 @@ $('t-next').addEventListener('click',()=>{const L=moisListe();sel=L[L.indexOf(se
 $('t-gm').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){sel=b.dataset.k;render();scrollTo(0,0)}});
 const versChiffres=k=>{$('s-annee').value=k.slice(0,4);$('s-mois').value=+k.slice(5);$('s-anneeP').value=+k.slice(0,4)-1;sSale=false;charger();location.hash='#ventes'};
 $('t-mois').addEventListener('change',e=>{sel=e.target.value;render()});
-$('t-plein').addEventListener('click',e=>{const h=e.target.closest('[data-ch]');if(h)return versChiffres(h.dataset.ch);const b=e.target.closest('[data-open]');if(!b)return;openEval(b.dataset.open,+sel.slice(0,4),+sel.slice(5))});
+$('t-plein').addEventListener('click',e=>{if(e.target.closest('[data-imp]')){location.hash='#import';return}const h=e.target.closest('[data-ch]');if(h)return versChiffres(h.dataset.ch);const b=e.target.closest('[data-open]');if(!b)return;openEval(b.dataset.open,+sel.slice(0,4),+sel.slice(5))});
 
 // ===== évaluations : liste =====
 // une ligne par mois, une colonne par secteur
 function renderEvListe(){const d=new Date(),cy=d.getFullYear(),ys=[...new Set([cy,...evMag().map(e=>+e.annee)])].sort((a,b)=>b-a),o=+$('e-an').value;
  $('e-an').innerHTML=ys.map(y=>`<option>${y}</option>`).join('');$('e-an').value=ys.includes(o)?o:ys[0];const y=+$('e-an').value;
  const der=Math.max(y===cy?d.getMonth()+1:12,...evMag().filter(e=>+e.annee===y).map(e=>+e.mois)),R1=[];
- for(let m=der;m>=1;m--)R1.push(`<tr><td>${MOIS[m-1]}</td>${SECS.map(s=>{const e=evOf(ym(y,m),s.k),sc=e&&score(s.k,e.rep);return`<td><button data-s="${s.k}" data-m="${m}" ${e?'':'class="vide"'} aria-label="${s.nom}, ${MOIS[m-1]} : ${e?fsc(sc):'à faire'}">${e?(sc==null?'—':nf0.format(sc)+' %')+(e.statut==='BROUILLON'?'<small>Brouillon</small>':''):'Faire'}</button></td>`}).join('')}</tr>`);
+ for(let m=der;m>=1;m--)R1.push(`<tr><td>${MOIS[m-1]}</td>${SECS.map(s=>{const e=evOf(ym(y,m),s.k),sc=e&&score(s.k,e.rep);return`<td><button data-s="${s.k}" data-m="${m}" ${e?'':'class="vide"'} style="--p:${sc||0}" aria-label="${s.nom}, ${MOIS[m-1]} : ${e?fsc(sc):'à faire'}">${e?(sc==null?'—':nf0.format(sc)+' %')+(e.statut==='BROUILLON'?'<small>brouillon</small>':''):'Faire'}</button></td>`}).join('')}</tr>`);
  $('e-tab').innerHTML=`<thead><tr><th>Mois</th>${SECS.map(s=>`<th>${s.nom}</th>`).join('')}</tr></thead><tbody>${R1.join('')}</tbody>`}
 $('e-an').addEventListener('change',renderEvListe);
 $('e-tab').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b)openEval(b.dataset.s,+$('e-an').value,+b.dataset.m)});
@@ -539,7 +597,7 @@ async function saveEval(statut){
   // ventes du secteur → analyses
   const k=ym(cur.annee,cur.mois),aid=mag+'_'+k,old=A[aid];let chg=false;const deps={...(old?.deps||{})};
   for(const d of SEC[cur.secteur].d){const v={caN:num($(`v-${d}-caN`).value),caP:num($(`v-${d}-caP`).value),mN:num($(`v-${d}-mN`).value),mP:num($(`v-${d}-mP`).value)};
-   const o=deps[d]||{};if(['caN','caP','mN','mP'].some(f=>(+o[f]||0)!==v[f])){chg=true;deps[d]=v}}
+   const o=deps[d]||{};if(['caN','caP','mN','mP'].some(f=>(+o[f]||0)!==v[f])){chg=true;deps[d]=garde(o,v)}}
   if(chg&&Object.values(deps).some(x=>x.caN||x.caP)){const nd={...old,magasin:mag,annee:cur.annee,mois:cur.mois,anneeComparaison:old?.anneeComparaison||cur.annee-1,deps,maj:doc.maj};await db.doc('analyses/'+aid).set(nd);A[aid]=nd}
   $('e-statut').textContent=statut==='FINAL'?'Finalisée':'Brouillon';$('e-statut').className='badge'+(statut==='FINAL'?'':' br');
   msg('e-msg',statut==='FINAL'?'Évaluation finalisée et enregistrée.':'Brouillon enregistré.')}
@@ -573,18 +631,20 @@ function labels(){const n=$('s-annee').value,p=$('s-anneeP').value;
  document.querySelectorAll('.lN').forEach(e=>e.textContent=`Ventes HT ${n}`);document.querySelectorAll('.lP').forEach(e=>e.textContent=`Ventes HT ${p}`);
  document.querySelectorAll('.mN').forEach(e=>e.textContent=`Marge ${n} %`);document.querySelectorAll('.mP').forEach(e=>e.textContent=`Marge ${p} %`);
  document.querySelectorAll('.yN').forEach(e=>e.textContent=n);document.querySelectorAll('.yP').forEach(e=>e.textContent=p);calcSaisie()}
-function lire(){const deps={};for(const k of ALLD)deps[k]={caN:num($(k+'-caN').value),caP:num($(k+'-caP').value),mN:num($(k+'-mN').value),mP:num($(k+'-mP').value)};
- return{magasin:mag,annee:+$('s-annee').value,mois:+$('s-mois').value,anneeComparaison:+$('s-anneeP').value,ttcN:num($('s-ttcN').value),ttcP:num($('s-ttcP').value),deps}}
+// garde le TTC, la quantité et la marge exacte de Windepa tant que le chiffre n'a pas été changé à la main
+function garde(o,v){for(const s of ['N','P'])if(o&&(+o['ca'+s]||0)===v['ca'+s]&&(+o['m'+s]||0)===v['m'+s])for(const f of ['t','q','g'])if(o[f+s]!=null)v[f+s]=o[f+s];return v}
+function lire(){const old=A[mag+'_'+ym($('s-annee').value,$('s-mois').value)],meme=old&&+old.anneeComparaison===+$('s-anneeP').value,aut={};if(old?.autN)aut.autN=old.autN;if(meme&&old.autP)aut.autP=old.autP;const deps={};for(const k of ALLD)deps[k]=garde(old?.deps?.[k],{caN:num($(k+'-caN').value),caP:num($(k+'-caP').value),mN:num($(k+'-mN').value),mP:num($(k+'-mP').value)});
+ return{magasin:mag,annee:+$('s-annee').value,mois:+$('s-mois').value,anneeComparaison:+$('s-anneeP').value,ttcN:num($('s-ttcN').value),ttcP:num($('s-ttcP').value),clN:num($('s-clN').value),clP:num($('s-clP').value),...aut,deps}}
 function calcSaisie(){const a=lire(),c=calc(a);
  for(const k of ALLD){const x=c[k];$(k+'-res').innerHTML=x.vide?'':`${eu0(x.gN)}<small class="${cls(x.dr)}">${x.caP?sg0(x.dr):''}</small>`}
  SECS.forEach((g,i)=>{const t=tot(c,g.d);$('g'+i).className=cls(t.dr);$('g'+i).textContent=t.caN&&t.caP?`${sg0(t.dr)} de marge`:''});
  const T=tot(c,ALLD);$('s-tot').innerHTML=T.caN||T.caP?`Ventes <b class="n">${eu0(T.caN)}</b> &nbsp; Il reste <b class="n">${eu0(T.gN)}</b>${T.caP?` &nbsp; soit <b class="n ${cls(T.dr)}">${sg0(T.dr)}</b>`:''}`:'Aucun chiffre pour ce mois.'}
-function charger(){const a=A[mag+'_'+ym($('s-annee').value,$('s-mois').value)];for(const k of ALLD){const x=a?.deps?.[k]||{};$(k+'-caN').value=fx(x.caN);$(k+'-caP').value=fx(x.caP);$(k+'-mN').value=fx(x.mN);$(k+'-mP').value=fx(x.mP)}for(const t of ['ttcN','ttcP'])$('s-'+t).value=fx(a?.[t]);if(a)$('s-anneeP').value=a.anneeComparaison;labels()}
+function charger(){const a=A[mag+'_'+ym($('s-annee').value,$('s-mois').value)];for(const k of ALLD){const x=a?.deps?.[k]||{};$(k+'-caN').value=fx(x.caN);$(k+'-caP').value=fx(x.caP);$(k+'-mN').value=fx(x.mN);$(k+'-mP').value=fx(x.mP)}for(const t of ['ttcN','ttcP','clN','clP'])$('s-'+t).value=fx(a?.[t]);if(a)$('s-anneeP').value=a.anneeComparaison;labels()}
 $('s-mois').addEventListener('change',()=>{sSale=false;charger()});
 $('s-annee').addEventListener('input',()=>{$('s-anneeP').value=(+$('s-annee').value||0)-1;sSale=false;charger()});
 $('s-anneeP').addEventListener('input',labels);
 document.addEventListener('input',e=>{if(e.target.closest('#s-groupes,#s-ttc')){sSale=true;calcSaisie()}});
-$('s-vider').addEventListener('click',()=>{sSale=true;for(const k of ALLD)for(const s of ['caN','caP','mN','mP'])$(k+'-'+s).value='';$('s-ttcN').value=$('s-ttcP').value='';$('s-msgN').textContent=$('s-msgP').textContent='';calcSaisie()});
+$('s-vider').addEventListener('click',()=>{sSale=true;for(const k of ALLD)for(const s of ['caN','caP','mN','mP'])$(k+'-'+s).value='';for(const t of ['ttcN','ttcP','clN','clP'])$('s-'+t).value='';calcSaisie()});
 $('s-save').addEventListener('click',async()=>{const a=lire();if(!(a.annee>2000&&a.mois))return msg('s-msg','Choisis le mois et l\'année.');
  if(!ALLD.some(k=>a.deps[k].caN))return msg('s-msg','Remplis au moins un CA de l\'année en cours.');
  if(!db)return msg('s-msg','Enregistrement impossible : tu n\'es pas connecté.');
@@ -595,29 +655,13 @@ $('s-save').addEventListener('click',async()=>{const a=lire();if(!(a.annee>2000&
 if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const NB='-?\\d{1,3}(?:[ \\u202f\\u00a0]\\d{3})*[.,]\\d{2}';
 const RX=new RegExp(`\\d+\\s+\\d+\\s+([A-ZÉ][A-ZÉ /&-]*?)\\s+(${NB})\\s+(${NB})\\s+(-?[\\d \\u202f\\u00a0]+?)\\s+(-?\\d+[.,]\\d{2})\\s+(${NB})\\s+(-?\\d+[.,]\\d{1,2})`);
-async function lignesPdf(file){const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;const lignes=[];
- for(let p=1;p<=pdf.numPages;p++){const tc=await (await pdf.getPage(p)).getTextContent();
+async function lignesPdf(file,sep=' ',max=1e9,dit){const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;const lignes=[];
+ for(let p=1;p<=Math.min(max,pdf.numPages);p++){if(dit&&p%20===0)dit(p,pdf.numPages);const tc=await (await pdf.getPage(p)).getTextContent();
   // Une ligne = les textes de hauteur voisine (Windepa décale les colonnes de 1 à 2 points)
   const its=tc.items.filter(i=>i.str.trim()).sort((a,b)=>b.transform[5]-a.transform[5]);let y0=null,cur=null;
   for(const it of its){const y=it.transform[5];if(!cur||y0-y>6){cur=[];lignes.push(cur);y0=y}cur.push(it)}}
- return lignes.map(its=>its.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ').replace(/\s+/g,' ').trim())}
-// Même lecture et mêmes contrôles que « Mon Excel » : un seul mois entier, plusieurs PDF additionnés
-async function lirePdf(files){const {P,pb}=await lireMois(files),ks=Object.keys(P);if(pb.length)throw Error(pb.join(' '));if(ks.length!==1)throw Error('Ces PDF ne sont pas du même mois.');
- const {y,m,T,D,nb}=P[ks[0]],out={};for(const [n,v] of [...XD.map((x,i)=>[x[0],D[i]]),...XR.slice(1).map((x,i)=>[x[0],T[i+1]])]){const k=ALIAS[n]||n;if(NOM[k]&&(v[0]||v[1]))out[k]={ttc:v[0],ca:v[1],marge:v[1]?ct(v[2]/v[1]*100):0}}
- return{out,y,m,nb,manque:ALLD.filter(k=>!out[k]).map(k=>NOM[k])}}
-for(const [inp,cote,box] of [['s-pdfN','N','s-msgN'],['s-pdfP','P','s-msgP']])$(inp).addEventListener('change',async e=>{
- const fs=[...e.target.files];if(!fs.length)return;if(!window.pdfjsLib)return msg(box,'Le lecteur de PDF ne s\'est pas chargé. Tape les chiffres à la main.');
- msg(box,'Lecture du PDF…');
- try{const {out,y:py,m:pm,nb,manque}=await lirePdf(fs);const ks=Object.keys(out);
-  // le PDF doit être du mois affiché : sinon on ouvre d'abord ce mois, pour ne jamais mélanger deux mois
-  {const ya=cote==='N'?py:py+1;
-   if(+$('s-mois').value!==pm||(cote==='N'?+$('s-annee').value!==py:+$('s-anneeP').value!==py)){
-    if(cote==='P'&&sSale)return msg(box,`⚠️ Ce PDF est celui ${deM(MOIS[pm-1].toLowerCase())} ${py}, pas ${deM(MOIS[$('s-mois').value-1].toLowerCase())} ${$('s-anneeP').value}. Rien n'a été rempli.`);
-    $('s-mois').value=pm;$('s-annee').value=ya;$('s-anneeP').value=ya-1;sSale=false;charger()}}
-  const remp=ks.some(k=>{const v=num($(k+'-ca'+cote).value);return v&&Math.abs(v-out[k].ca)>.01});
-  for(const k of ks){$(k+'-ca'+cote).value=fx(out[k].ca);$(k+'-m'+cote).value=fx(out[k].marge)}
-  $('s-ttc'+cote).value=fx(ks.reduce((t,k)=>t+out[k].ttc,0).toFixed(2));sSale=true;labels();msg(box,`${ks.length} rayons importés en HT (${MOIS[pm-1]} ${py}). ${nb>1?nb+' PDF additionnés. ':''}${remp?'⚠️ Les chiffres déjà présents ont été remplacés. S\'il y a deux PDF pour ce mois, choisis-les ensemble. ':''}${manque.length?'⚠️ Absents ou non lus dans ce PDF : '+manque.join(', ')+'.':'Tous les rayons sont lus.'} Vérifie les chiffres.`)}
- catch(err){msg(box,'⚠️ '+(err?.message||err)+' Rien n\'a été rempli.')}finally{e.target.value=''}});
+ return lignes.map(its=>its.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str.replace(/\s+/g,' ').trim()).join(sep))}
+
 
 // ===== Excel : le PDF Windepa remplit la feuille DONNEES du fichier « HALLES MARKET - CHIFFRES » =====
 // Une ligne par mois à partir de la ligne 5 (la première année est lue en A5), trois colonnes par rayon : CA TTC, CA HT, marge €.
@@ -625,10 +669,10 @@ for(const [inp,cote,box] of [['s-pdfN','N','s-msgN'],['s-pdfP','P','s-msgP']])$(
 const XR=[['FRUITS','LEGUME','LEGUMES'],['EPICERIE'],['BOISSONS'],['DROGUERIE'],['INFORMATIQUE'],['CONSOMMABLE'],['FRAIS'],['CONGELATION','SURGELE'],['DIVERS','FLEURS']],XD=[['FRUITS'],['LEGUME','LEGUMES']],XM='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 let xF=null,xH=null,xP={};
 const xCol=n=>{let s='';for(;n;n=(n-1-(n-1)%26)/26)s=String.fromCharCode(65+(n-1)%26)+s;return s},xLig=(x,y,m)=>{const l=5+(y-x.ya)*12+m-1;if(l<5||l>=5+x.nl)throw Error(`L'année ${y} n'existe pas dans ce fichier Excel.`);return l},ct=v=>Math.round(v*100)/100;
-async function xLirePdf(f){const L=await lignesPdf(f);let per=null,ed=null,st=null;const T=XR.map(()=>[0,0,0]),D=XD.map(()=>[0,0,0]),inc=[];
+async function xLirePdf(f){const L=await lignesPdf(f);let per=null,ed=null,st=null;const T=XR.map(()=>[0,0,0]),D=XD.map(()=>[0,0,0]),Q={},inc=[];
  for(const l of L){per=per||l.match(/(\d\d)\/(\d\d)\/(\d{4})\s+au\s+(\d\d)\/(\d\d)\/(\d{4})/);ed=ed||l.match(/Edition\s*:\s*(\d\d)\/(\d\d)\/(\d{4})/);st=st||l.match(new RegExp(`Sous Total\\s*:\\s*(${NB})\\s+(${NB})`));
   const m=l.match(RX);if(!m)continue;const n=m[1].trim().toUpperCase(),i=XR.findIndex(x=>x.includes(n));if(i<0){inc.push(n);continue}
-  const d=XD.findIndex(x=>x.includes(n));[m[2],m[3],m[6]].forEach((v,j)=>{T[i][j]=ct(T[i][j]+num(v));if(d>=0)D[d][j]=ct(D[d][j]+num(v))})}
+  Q[n]=(Q[n]||0)+num(m[4]);const d=XD.findIndex(x=>x.includes(n));[m[2],m[3],m[6]].forEach((v,j)=>{T[i][j]=ct(T[i][j]+num(v));if(d>=0)D[d][j]=ct(D[d][j]+num(v))})}
  if(!per||!T.some(x=>x[0]))throw Error(`« ${f.name} » n'est pas une « Edition des résultats par Départements ».`);
  const [,j1,m1,y1,j2,m2,y2]=per.map(Number);
  if(j1!==1||m1!==m2||y1!==y2||j2!==new Date(y1,m1,0).getDate())throw Error(`« ${f.name} » va du ${per[1]}/${per[2]}/${per[3]} au ${per[4]}/${per[5]}/${per[6]}. Il faut un mois complet.`);
@@ -636,7 +680,7 @@ async function xLirePdf(f){const L=await lignesPdf(f);let per=null,ed=null,st=nu
  if(ed&&new Date(+ed[3],ed[2]-1,+ed[1])<new Date(y1,m1-1,j2))throw Error(`« ${f.name} » a été édité le ${ed[1]}/${ed[2]}/${ed[3]}, avant la fin du mois : il est incomplet.`);
  if(inc.length)throw Error(`Rayon inconnu dans « ${f.name} » : ${inc.join(', ')}. Dis-le à Claude avant de continuer.`);
  const s=[0,1].map(j=>T.reduce((t,x)=>t+x[j],0));if(!st||[0,1].some(j=>Math.abs(s[j]-num(st[j+1]))>.06))throw Error(`Le total de « ${f.name} » ne correspond pas à la somme des rayons.`);
- return{y:y1,m:m1,T,D}}
+ return{y:y1,m:m1,T,D,Q}}
 async function xOuvrir(buf){if(!window.JSZip)throw Error('Le lecteur Excel ne s\'est pas chargé. Recharge la page.');let z;try{z=await JSZip.loadAsync(buf)}catch(e){throw Error('Ce fichier n\'est pas un Excel .xlsx.')}const P=async n=>new DOMParser().parseFromString(await z.file(n).async('string'),'application/xml');
  const wb=await P('xl/workbook.xml'),rel=await P('xl/_rels/workbook.xml.rels');const sh=[...wb.getElementsByTagNameNS(XM,'sheet')].find(s=>s.getAttribute('name')==='DONNEES');
  if(!sh)throw Error('Ce n\'est pas le bon Excel : il me faut « HALLES MARKET - CHIFFRES », avec la feuille DONNEES.');
@@ -661,14 +705,15 @@ xBase('readonly',s=>s.get('h')).then(h=>{if(h&&!xH&&!xF){xH=h;xNom()}}).catch(()
 $('x-choix').addEventListener('click',async()=>{if(!window.showOpenFilePicker)return $('x-fich').click();try{const [h]=await showOpenFilePicker({types:[{description:'Excel',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx']}}]});await xPrendre(h,null)}catch(e){if(e.name!=='AbortError')xErr('x-msg',e)}});
 $('x-fich').addEventListener('change',e=>{if(e.target.files[0])xPrendre(null,e.target.files[0])});
 async function lireMois(fs){const P={},vus=new Set(),pb=[];
- for(const f of fs)try{const p=await xLirePdf(f),k=ym(p.y,p.m),s=k+JSON.stringify(p.T);if(vus.has(s))continue;vus.add(s);if(P[k]){P[k].nb++;for(const q of ['T','D'])p[q].forEach((r,i)=>r.forEach((v,j)=>P[k][q][i][j]=ct(P[k][q][i][j]+v)))}else P[k]={...p,nb:1}}catch(e){pb.push(e?.message||e)}
+ for(const f of fs)try{const p=await xLirePdf(f),k=ym(p.y,p.m),s=k+JSON.stringify(p.T);if(vus.has(s))continue;vus.add(s);if(P[k]){P[k].nb++;for(const n in p.Q)P[k].Q[n]=(P[k].Q[n]||0)+p.Q[n];for(const q of ['T','D'])p[q].forEach((r,i)=>r.forEach((v,j)=>P[k][q][i][j]=ct(P[k][q][i][j]+v)))}else P[k]={...p,nb:1}}catch(e){pb.push(e?.message||e)}
  return{P,pb}}
 async function xPdfs(fs){if(!fs.length)return;msg('x-msg','');msg('x-msgP','Lecture du PDF…');xP={};const {P,pb}=await lireMois(fs);xP=P;
  const n=Object.keys(xP).length,deux=Object.values(xP).filter(p=>p.nb>1).map(p=>MOIS[p.m-1]+' '+p.y);
  msg('x-msgP',(n?`${n} mois lu${n>1?'s':''}. Total contrôlé avec Windepa.`:'')+(deux.length?` Plusieurs PDF additionnés pour : ${deux.join(', ')}.`:'')+(pb.length?' ⚠️ '+pb.join(' '):''));try{await xVoir()}catch(e){xErr('x-msg',e)}}
 $('x-pdf').addEventListener('change',e=>xPdfs([...e.target.files]));
 for(const t of ['dragover','drop'])$('x-zone').addEventListener(t,e=>{e.preventDefault();if(t==='drop')xPdfs([...e.dataTransfer.files].filter(f=>/\.pdf$/i.test(f.name)))});
-$('x-ok').addEventListener('click',async()=>{const ks=Object.keys(xP).sort();if(!ks.length)return;if(!xF&&!xH)return msg('x-msg','⚠️ Choisis d\'abord ton fichier Excel (étape 1).');const b=$('x-ok');b.disabled=true;msg('x-msg','Je remplis…');
+$('x-ok').addEventListener('click',()=>xRemplir());
+async function xRemplir(){const ks=Object.keys(xP).sort();if(!ks.length)return;if(!xF&&!xH)return msg('x-msg','⚠️ Choisis d\'abord ton fichier Excel (étape 1).');const b=$('x-ok');b.disabled=true;msg('x-msg','Je remplis…');
  try{const x=await xOuvrir(await xBuf());for(const k of ks){const {y,m,T,D}=xP[k],l=xLig(x,y,m);T.forEach((r,i)=>r.forEach((v,j)=>xEcrire(x,xCol(4+i*3+j)+l,v)));if(x.cel['AM'+l])D.forEach((r,i)=>r.forEach((v,j)=>xEcrire(x,xCol(34+i*3+j)+l,v)))}
   let cp=x.wb.getElementsByTagNameNS(XM,'calcPr')[0];if(!cp){cp=x.wb.createElementNS(XM,'calcPr');x.wb.getElementsByTagNameNS(XM,'sheets')[0].after(cp)}cp.setAttribute('fullCalcOnLoad','1');
   const S=new XMLSerializer(),X=d=>{const s=S.serializeToString(d);return s.startsWith('<?xml')?s:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'+s};x.z.file(x.n,X(x.ws));x.z.file('xl/workbook.xml',X(x.wb));
@@ -677,13 +722,13 @@ $('x-ok').addEventListener('click',async()=>{const ks=Object.keys(xP).sort();if(
   if(xH){try{const w=await xH.createWritable();await w.write(blob);await w.close()}catch(e){throw Error('Je n\'arrive pas à écrire dans le fichier. Ferme-le dans Excel, puis clique encore sur « Remplir mon Excel ».')}
    await xVoir();msg('x-msg',`✓ ${mois} : c'est rempli dans « ${xH.name} ». Tu peux l'ouvrir.`)}
   else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=xF.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);xF=new File([blob],xF.name);await xVoir();msg('x-msg',`✓ ${mois} : c'est rempli. Le nouveau fichier est dans tes Téléchargements.`)}
- }catch(e){xErr('x-msg',e)}finally{b.disabled=false}});
+ }catch(e){xErr('x-msg',e)}finally{b.disabled=false}}
 
 // ===== marge réelle =====
 const CH=[['di','Stock de début'],['ac','Achats'],['df','Stock de fin']];
 let mKey='',mSale=false;const mDraft={};
 const MK=['TOTAL'];
-const mG=[`<div class="card groupe"><h3>Achats et stocks du magasin</h3><div class="m3"><span></span><b class="maN"></b><b class="maP"></b>${CH.map(([c,t])=>`<span>${t}</span>`+['N','P'].map(s=>`<input id="m-TOTAL-${c}${s}" inputmode="decimal" placeholder="€ HT" aria-label="${t} ${s==='N'?'année choisie':'année d\'avant'}">`).join('')).join('')}</div><div id="m-TOTAL-res"></div></div>`];
+const mG=[`<div class="card groupe"><h3>Achats et stocks du magasin</h3><div class="m3"><span></span><b class="maN"></b><b class="maP"></b>${CH.map(([c,t])=>`<span>${t}</span>`+['N','P'].map(s=>`<input id="m-TOTAL-${c}${s}" inputmode="decimal" placeholder="€ HT" aria-label="${t} ${s==='N'?'année choisie':'année d\'avant'}">`).join('')).join('')}</div><div id="m-aide"></div><div id="m-TOTAL-res"></div></div>`];
 $('m-groupes').innerHTML=mG[0];
 // l : saisie d'un rayon pour une année ({di,ac,df}), ca et gw : CA HT et gain Windepa de la période
 function reel1(l,ca,gw){const ok=ca>0&&CH.every(([c])=>l?.[c]!=null);if(!ok)return null;const cout=l.di+l.ac-l.df,g=ca-cout;return{ca,cout,g,t:g/ca*100,gw,tw:gw/ca*100,ec:g-gw}}
@@ -703,7 +748,13 @@ function mProv(y){return Object.values(R).filter(d=>d.magasin===mag&&+d.annee===
 function mRes(y,x,note,titre){const P=y-1,{n,p}=x,mot=v=>v>0?'monté':v<0?'baissé':'resté stable',dg=p?n.g-p.g:0,dc=p?n.ca-p.ca:0;
  const verdict=p?`<p style="font-size:18px;margin:0 0 6px">Ta marge réelle a <b class="${cls(dg)}">${mot(dg)}${dg?` de ${eur(Math.abs(dg))}`:''}</b> par rapport à ${P}.</p><p class="mute" style="margin:0 0 14px">Ton CA a ${mot(dc)}${dc?` de ${eur(Math.abs(dc))} (${pct(evo(n.ca,p.ca))})`:''}. Taux réel : ${nf.format(n.t)} % contre ${nf.format(p.t)} % en ${P}.</p>`:`<p class="mute" style="margin:0 0 14px">Remplis aussi ${P} pour savoir si ta marge réelle a monté ou baissé.</p>`;
  return`<h3>${titre}</h3>${verdict}<p style="margin:0 0 10px"><a href="#comprendre">Comprendre ces chiffres, ligne par ligne</a></p><div class="scroll"><table><tr><th></th><th>Marge réelle ${y}</th><th>Taux de marque réel</th><th>Taux Windepa</th><th>Écart (démarque possible)</th><th>Marge réelle ${P}</th><th>Évolution</th></tr><tr><td>Magasin entier</td><td class="n">${eur(n.g)}</td><td class="n">${nf.format(n.t)} %</td><td class="n">${nf.format(n.tw)} %</td><td class="n ${cls(n.ec)}">${sg(n.ec)} €</td><td class="n">${p?eur(p.g):'—'}</td><td class="n ${p?cls(dg):''}">${p?sg(dg)+' €':'—'}</td></tr></table></div><p class="mute" style="font-size:13px;margin:10px 0 0">Un écart négatif peut venir de la casse, du vol, des périmés, d'un prix d'achat mal saisi ou d'un stock mal compté.</p>${note?`<p style="margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--card2)"><b>Remarque :</b> ${esc(note)}</p>`:''}`}
-function calcReel(){const y=+$('m-an').value,P=y-1,l=mLire(),x=mCalc(l,y,12),{b,ms}=x;
+// propose les achats et les stocks déjà importés de Windepa
+function mAide(y,l){const L=[];for(const [s,a] of [['N',y],['P',y-1]]){const M=achMois(a);if(M.length)L.push(['ac'+s,`Achats ${a}${M.length<12||M.some(m=>m.part)?` (${M.length} mois importés)`:''}`,M.reduce((t,m)=>t+m.ht,0)]);
+  for(const [c,an,t] of [['di',a,'début'],['df',a+1,'fin']]){const k=stockVers(an);if(k)L.push([c+s,`Stock de ${t} ${a} (Windepa du ${dfr(k.date)})`,k.tot])}}
+ const F=L.filter(([c,,v])=>{const x=l.TOTAL[c[2]][c.slice(0,2)];return x==null||Math.abs(x-v)>.01});
+ $('m-aide').innerHTML=F.length?`<p class="mute" style="margin:16px 0 6px">Déjà importé de Windepa :</p>`+F.map(([c,t,v])=>`<div style="display:flex;gap:12px;justify-content:space-between;align-items:center;padding:4px 0"><span>${t} : <b class="n">${eur(v)}</b></span><button data-fill="${c}" data-v="${ct(v)}">Utiliser</button></div>`).join(''):''}
+$('m-groupes').addEventListener('click',e=>{const b=e.target.closest('[data-fill]');if(!b)return;$('m-TOTAL-'+b.dataset.fill).value=b.dataset.v.replace('.',',');mSale=true;msg('m-msg','Saisie pas encore enregistrée.');calcReel()});
+function calcReel(){const y=+$('m-an').value,P=y-1,l=mLire(),x=mCalc(l,y,12),{b,ms}=x;if(y)mAide(y,l);
  document.querySelectorAll('.maN').forEach(e=>e.textContent=y||'');document.querySelectorAll('.maP').forEach(e=>e.textContent=P||'');
  const man=[];for(let m=1;m<=12;m++)if(!ms.includes(m))man.push(`le CA de ${MOIS[m-1].toLowerCase()}`);const plein=!man.length;
  for(const [s,a] of [['N',y],['P',P]])for(const [c,t] of CH)if(l.TOTAL[s][c]==null)man.push(`${t.toLowerCase()} ${a}`);
@@ -750,6 +801,103 @@ function renderComprendre(){const ys=[...new Set(anaMag().map(a=>+a.annee))].sor
  (n?`<h3 style="margin:20px 0 6px">D'où peut venir l'écart ?</h3><ul style="margin:0;padding-left:20px;line-height:1.6"><li>de la casse, des périmés ou du vol</li><li>d'un prix d'achat mal saisi dans Windepa</li><li>d'une facture oubliée ou comptée deux fois</li><li>d'un stock mal compté ou estimé</li></ul><p style="margin:10px 0 0">L'écart seul ne dit pas laquelle de ces causes est la bonne : ce n'est donc pas un montant de vol.</p>`:'')+
  (l?.note?`<p style="margin:14px 0 0;padding:10px 12px;border-radius:10px;background:var(--card2)"><b>Remarque :</b> ${esc(l.note)}</p>`:'')}
 $('c-an').addEventListener('change',renderComprendre);
+
+// ===== importer : un seul dépôt, le site reconnaît le document =====
+const dfr=d=>d.split('-').reverse().join('/'),iso=d=>d.split('/').reverse().join('-');
+const typ=t=>Object.values(W).filter(d=>d.magasin===mag&&d.type===t);
+const achMois=y=>typ('achats').filter(d=>+d.annee===+y).sort((a,b)=>a.mois-b.mois);
+// stock compté autour du 1er janvier de l'année an (du 15 décembre au 31 janvier)
+const stockVers=an=>typ('stock').filter(d=>d.date>=`${an-1}-12-15`&&d.date<=`${an}-01-31`).sort((a,b)=>Math.abs(new Date(a.date)-new Date(an,0,1))-Math.abs(new Date(b.date)-new Date(an,0,1)))[0];
+// même fournisseur écrit un peu autrement dans les Archives : même clé
+const nomF=n=>n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9&]+/g,' ').trim();
+// Windepa additionne des montants non arrondis : sur 10 000 factures, le total peut bouger de quelques centimes (tolérance 1 €)
+let iD=[],iP={};
+const estNb=x=>/^-?\s?\d{1,3}(?:[ ,]?\d{3})*\.\d{2}$/.test(x);
+function lireJournal(L,nom){let per=null,f='',tg=null;const F=[];for(const l of L){const p=l.replace(/\t/g,' ').match(/Période : ?(\d\d\/\d\d\/\d{4}) à (\d\d\/\d\d\/\d{4})/);if(p){per=per||p;continue}
+  const c=l.split('\t');if(/^Total général/.test(l)){tg=num(c.at(-2));continue}
+  if(/^\d\d\/\d\d\/\d{4}$/.test(c[0])){const i=c.findIndex((x,j)=>j>1&&/^\d\d\/\d\d\/\d{4} \d\d:/.test(x));if(i<3||!estNb(c[i-1])||!estNb(c[i-2]))throw Error(`« ${nom} » : une facture n'est pas lisible (${c.slice(0,3).join(' ')}).`);F.push({f:nomF(f),d:iso(c[0]),no:c.slice(1,i-2).join(' '),ht:num(c[i-2]),ttc:num(c[i-1]),s:c[i]});continue}
+  if(c.every(estNb)||/Journal des Achats|^Date Liv|^Page/.test(l))continue;f=l.replace(/\t/g,' ')}
+ if(!per||!F.length)throw Error(`« ${nom} » : je ne trouve ni période ni facture.`);if(tg==null||Math.abs(F.reduce((t,x)=>t+x.ht,0)-tg)>1)throw Error(`Le total de « ${nom} » ne correspond pas à la somme des factures.`);
+ return{du:iso(per[1]),au:iso(per[2]),F}}
+function docsAchats(J){const vus=new Map(),T=[];J.forEach((j,n)=>{for(const x of j.F){const k=[x.f,x.d,x.no,x.ht,x.s].join('|');if(vus.has(k)&&vus.get(k)!==n)continue;vus.set(k,n);T.push(x)}});
+ const G={};for(const x of T)if(x.no&&x.ht>0)(G[x.f+'|'+x.no+'|'+x.ht]=G[x.f+'|'+x.no+'|'+x.ht]||[]).push(x);
+ const D={},du=J.map(j=>j.du).sort()[0],au=J.map(j=>j.au).sort().at(-1);
+ for(const x of T){const k=x.d.slice(0,7),d=D[k]=D[k]||{type:'achats',magasin:mag,annee:+k.slice(0,4),mois:+k.slice(5),ht:0,ttc:0,n:0,f:{},dbl:[]};d.ht+=x.ht;d.ttc+=x.ttc;d.n++;const q=d.f[x.f]=d.f[x.f]||[0,0];q[0]=ct(q[0]+x.ht);q[1]++}
+ // même fournisseur, même vrai numéro (4 chiffres ou plus), même montant, à moins de 60 jours, sans avoir en face : à vérifier
+ for(const g of Object.values(G)){const j=g.map(x=>+new Date(x.d));if(g.length<2||g[0].no.replace(/\D/g,'').length<4||Math.max(...j)-Math.min(...j)>60*864e5)continue;const av=T.filter(x=>x.f===g[0].f&&Math.abs(x.ht+g[0].ht)<.01).length,n=g.length-1-av;if(n>0)D[g.at(-1).d.slice(0,7)].dbl.push([g[0].f,g[0].no,g[0].ht,g.map(x=>x.d).sort(),n])}
+ return Object.keys(D).sort().map(k=>{const d=D[k],fin=k+'-'+String(new Date(d.annee,d.mois,0).getDate()).padStart(2,'0');return{id:`${mag}_achats_${k}`,d:{...d,ht:ct(d.ht),ttc:ct(d.ttc),f:JSON.stringify(d.f),dbl:JSON.stringify(d.dbl),part:au<fin||du>k+'-01'}}})}
+function lireStock(L,nom){let date='',dep='',tot=null,n=0,nn=0,nv=0;const D={},G=[];for(const l of L){const c=l.split('\t');if(!date){const m=l.match(/(\d\d\/\d\d\/\d{4}) \d\d:/);if(m)date=iso(m[1])}
+  if(/^Groupement par département/.test(l))dep=c.at(-1).toUpperCase();else if(/^Valeur du stock Département/.test(l)){const k=ALIAS[dep]||dep;D[k]=ct((D[k]||0)+num(c[1]))}else if(/^Valeur total/.test(l))tot=num(c[1]);
+  else if(c.length>=7&&/^\d+$/.test(c[0])&&/\.\d{3}$/.test(c[2])){n++;const q=num(c[2]);if(q<0){nn++;const v=num(c[5]);nv+=v;G.push([c[1],q,v,ALIAS[dep]||dep])}}}
+ if(!date||tot==null||Math.abs(Object.values(D).reduce((a,b)=>a+b,0)-tot)>.06)throw Error(`Le total de « ${nom} » ne correspond pas à la somme des rayons.`);
+ return{id:`${mag}_stock_${date}`,d:{type:'stock',magasin:mag,date,tot,dep:D,n,nn,nv:ct(nv),neg:JSON.stringify(G.sort((a,b)=>a[2]-b[2]).slice(0,40))}}}
+function lireArticles(L,nom){let per=null,tot=null;const G=[];for(const l of L){per=per||l.match(/Période (\d\d\/\d\d\/\d{4})-(\d\d\/\d\d\/\d{4})/);const c=l.split('\t');if(/^Les totaux/.test(l))tot=num(c[1]);else if(c.length>=7&&/^\d+$/.test(c[0])&&/^\d+$/.test(c[1]))G.push([c.slice(2,-5).join(' ')||'Article '+c[1],num(c.at(-5)),num(c.at(-4))])}
+ const t=G.reduce((a,x)=>a+x[2],0);if(!per||tot==null||Math.abs(t-tot)>1)throw Error(`Le total de « ${nom} » ne correspond pas à la somme des articles.`);
+ return{id:`${mag}_articles_${iso(per[1])}_${iso(per[2])}`,d:{type:'articles',magasin:mag,du:iso(per[1]),au:iso(per[2]),tot,n:G.length,l:JSON.stringify(G.sort((a,b)=>b[2]-a[2]).slice(0,60))}}}
+// un mois de résultats va dans son année, et dans l'année suivante comme point de comparaison
+function docsMois(P){const X={},ks=Object.keys(P).sort(),g=(y,m)=>{const k=ym(y,m),id=mag+'_'+k;return X[k]||(X[k]={id,d:A[id]?JSON.parse(JSON.stringify(A[id])):{magasin:mag,annee:y,mois:m,anneeComparaison:y-1,deps:{}}})};
+ const met=(d,c,p)=>{let ttc=0;const V=(n,i,D)=>{const [t,h,mg]=D[i],q=n.reduce((a,x)=>a+(p.Q[x]||0),0);return[t,h,mg,q]};
+  for(const [n,i,D] of [...XD.map((n,i)=>[n,i,p.D]),...XR.map((n,i)=>[n,i,p.T]).slice(1,-1)]){const k=ALIAS[n[0]]||n[0],[t,h,mg,q]=V(n,i,D);ttc+=t;d.deps[k]={...d.deps[k],['ca'+c]:h,['m'+c]:h?ct(mg/h*100):0,['t'+c]:t,['g'+c]:mg,['q'+c]:q}}
+  d['ttc'+c]=ct(ttc);d['aut'+c]=V(XR.at(-1),XR.length-1,p.T)};
+ for(const k of ks){const p=P[k],{y,m}=p,suiv=A[mag+'_'+ym(y+1,m)],ici=A[mag+'_'+k],s=P[ym(y+1,m)]||suiv&&+suiv.anneeComparaison===y;if(s)met(g(y+1,m).d,'P',p);if(!s||ici)met(g(y,m).d,'N',p)}
+ for(const {d} of Object.values(X)){const v=A[mag+'_'+ym(d.annee-1,d.mois)]||X[ym(d.annee-1,d.mois)]?.d;if(v&&!ALLD.some(k=>d.deps[k]?.caP)){d.anneeComparaison=d.annee-1;for(const k of ALLD)for(const f of ['ca','m','t','g','q'])if(v.deps[k]?.[f+'N']!=null)d.deps[k]={...d.deps[k],[f+'P']:v.deps[k][f+'N']};for(const f of ['ttc','aut','cl'])if(v[f+'N'])d[f+'P']=v[f+'N']}
+  for(const k of ALLD)d.deps[k]={caN:0,caP:0,mN:0,mP:0,...d.deps[k]}}
+ return Object.values(X)}
+async function iLire(fs){if(!fs.length)return;const m0=mag;iD=[];iP={};$('i-res').classList.add('hide');msg('i-msg','');if(!window.pdfjsLib)return msg('i-lit','Le lecteur de PDF ne s\'est pas chargé. Recharge la page.');
+ const pb=[],res=[],J=[],D=[];$('i-pdf').disabled=true;
+ try{for(const f of fs){msg('i-lit',`Lecture de « ${f.name} »…`);try{const t=(await lignesPdf(f,' ',1)).slice(0,6).join(' '),L=()=>lignesPdf(f,'\t',1e9,(p,n)=>msg('i-lit',`Lecture de « ${f.name} » : page ${p} sur ${n}`));
+   if(/sultats par D/i.test(t))res.push(f);else if(/Journal des Achats/i.test(t))J.push(lireJournal(await L(),f.name));else if(/Etat de stock/i.test(t))D.push(lireStock(await L(),f.name));else if(/Etat des Achats/i.test(t))D.push(lireArticles(await L(),f.name));else throw Error(`Je ne reconnais pas « ${f.name} ».`)}catch(e){pb.push(e?.message||String(e))}}
+  if(res.length){const q=await lireMois(res);iP=q.P;pb.push(...q.pb)}
+  if(mag!==m0)return msg('i-lit','Tu as changé de magasin : dépose à nouveau tes PDF.');
+  iD=[...docsMois(iP),...(J.length?docsAchats(J):[]),...D];iD.m=mag;
+  const T=Object.keys(iP).sort().map(k=>{const p=iP[k],h=p.T.reduce((t,x)=>t+x[1],0),id=mag+'_'+k,sv=A[mag+'_'+ym(p.y+1,p.m)],o=A[id]?tot(calc(A[id]),ALLD).caN+(A[id].autN?.[1]||0):sv&&+sv.anneeComparaison===p.y?tot(calc(sv),ALLD).caP+(sv.autP?.[1]||0):0;return['Résultats',lib(k)+(p.nb>1?` (${p.nb} PDF additionnés)`:''),h,o]});
+  for(const {id,d} of iD){const o=W[id];if(d.type==='achats')T.push(['Achats',lib(ym(d.annee,d.mois))+(d.part?' (pas complet)':''),d.ht,o?.ht||0]);if(d.type==='stock')T.push(['Stock',dfr(d.date),d.tot,o?.tot||0]);if(d.type==='articles')T.push(['Articles achetés',`${dfr(d.du)} au ${dfr(d.au)}`,d.tot,o?.tot||0])}
+  $('i-res').classList.toggle('hide',!T.length);$('i-tab').innerHTML='<thead><tr><th>Document</th><th style="text-align:start">Période</th><th>Dans le PDF, HT</th><th>Déjà sur le site</th></tr></thead><tbody>'+T.map(([a,b,v,o])=>`<tr><td>${a}</td><td style="text-align:start">${b}</td><td class="n">${eur(v)}</td><td class="n ${o&&v<o*.97?'down':'mute'}">${o?eur(o):'rien'}${o&&v<o*.97?'<small style="display:block">le nouveau est plus petit</small>':''}</td></tr>`).join('')+'</tbody>';
+  $('i-xl').classList.toggle('hide',!Object.keys(iP).length||!(xH||xF));
+  msg('i-lit',(T.length?`${T.length} élément${T.length>1?'s':''} lu${T.length>1?'s':''}, totaux contrôlés avec Windepa.`:'')+(pb.length?' ⚠️ '+pb.join(' '):''))}
+ catch(e){msg('i-lit','⚠️ '+(e?.message||e))}finally{$('i-pdf').disabled=false;$('i-pdf').value=''}}
+$('i-pdf').addEventListener('change',e=>iLire([...e.target.files]));
+{const z=$('i-zone');for(const t of ['dragover','dragleave','drop'])z.addEventListener(t,e=>{e.preventDefault();z.classList.toggle('sur',t==='dragover');if(t==='drop'&&!$('i-pdf').disabled)iLire([...e.dataTransfer.files].filter(f=>/pdf$/i.test(f.type||f.name)))})}
+$('i-ok').addEventListener('click',async()=>{if(!iD.length)return;if(!db)return msg('i-msg','Enregistrement impossible : tu n\'es pas connecté.');if(iD.m!==mag)return msg('i-msg','Tu as changé de magasin : dépose à nouveau tes PDF.');const b=$('i-ok'),L=iD;b.disabled=true;let xl='';
+ try{if(Object.keys(iP).length&&(xH||xF)&&$('i-xlo').checked){xP=iP;msg('i-msg','Je remplis ton Excel…');await xRemplir();xl=' Excel : '+$('x-msg').textContent}
+  let i=0;for(const {id,d} of L){msg('i-msg',`Enregistrement ${++i} sur ${L.length}…`);await db.doc('analyses/'+id).set({...d,maj:new Date().toISOString()})}
+  iD=[];iP={};sSale=false;$('i-res').classList.add('hide');msg('i-lit','');msg('i-msg','✓ Tout est enregistré sur le site.'+xl)}
+ catch(e){msg('i-msg','⚠️ Erreur d\'enregistrement : '+(e?.message||e)+' Clique encore sur « Enregistrer ».')}finally{b.disabled=false}});
+
+// ===== détail Windepa : toutes les colonnes du document =====
+function renderDetail(){const L=moisListe().filter(k=>ana(k)),ys=[...new Set(L.map(k=>k.slice(0,4)))],op=[...ys.map(y=>[y,`Année ${y}`]),...L.map(k=>[k,lib(k)])],o=$('d-per').value;$('d-per').innerHTML=op.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');$('d-tab').innerHTML=$('d-note').textContent='';if(!op.length)return;
+ const k=$('d-per').value=op.some(x=>x[0]===o)?o:sel&&ana(sel)?sel:L[0],as=k.length===4?L.filter(x=>x.startsWith(k)).map(ana):[ana(k)],y=+k.slice(0,4),oc=$('d-an').value;$('d-an').innerHTML=`<option value="N">${y}</option><option value="P">${as[0].anneeComparaison}</option>`;const c=$('d-an').value=oc||'N';
+ const z=()=>({t:0,h:0,q:0,g:0}),T=z(),S={};let manque=false;for(const a of as){const v=calc(a);for(const d of ALLD){const x=a.deps?.[d]||{},s=S[d]=S[d]||z();s.h+=v[d]['ca'+c];s.g+=v[d]['g'+c];s.t+=x['t'+c]||0;s.q+=x['q'+c]||0;if(v[d]['ca'+c]&&x['t'+c]==null)manque=true}const u=a['aut'+c];if(u){const s=S.DIV=S.DIV||z();s.t+=u[0];s.h+=u[1];s.g+=u[2];s.q+=u[3]||0}}
+ for(const s of Object.values(S))for(const f in T)T[f]+=s[f];
+ const li=(n,s,b)=>`<tr${b?' class="sum"':''}><td>${n}</td><td class="n">${manque?'—':eur(s.t)}</td><td class="n">${eur(s.h)}</td><td class="n">${manque?'—':nf0.format(s.q)}</td><td class="n">${T.h?p1(s.h/T.h*100):'—'}</td><td class="n">${eur(s.g)}</td><td class="n">${s.h?nf.format(s.g/s.h*100)+' %':'—'}</td><td class="n">${!manque&&s.q?eur(s.h/s.q):'—'}</td></tr>`;
+ $('d-tab').innerHTML='<thead><tr><th>Rayon</th><th>Ventes TTC</th><th>Ventes HT</th><th>Quantité</th><th>Part</th><th>Marge €</th><th>Marge %</th><th>Prix moyen HT</th></tr></thead><tbody>'+ALLD.map(d=>li(NOM[d],S[d])).join('')+(S.DIV?li('Divers et fleurs',S.DIV):'')+li('Total',T,1)+'</tbody>';
+ $('d-note').textContent=manque?'Le TTC et les quantités manquent pour cette période : importe les PDF « Résultats par départements » de ces mois.':S.DIV?'Le total est celui du document Windepa. Les autres pages ne comptent pas « Divers et fleurs ».':''}
+$('d-per').addEventListener('change',renderDetail);$('d-an').addEventListener('change',renderDetail);
+
+// ===== achats et fournisseurs =====
+let fTout=false,fMot='';
+const vide=(t)=>`<div class="card empty">${t} <a href="#import">Importer depuis Windepa</a></div>`;
+function renderAchats(){const ys=[...new Set(typ('achats').map(d=>+d.annee))].sort((a,b)=>b-a),o=+$('f-an').value,art=typ('articles').sort((a,b)=>b.au.localeCompare(a.au))[0];$('f-an').innerHTML=ys.map(y=>`<option>${y}</option>`).join('');$('f-an').classList.toggle('hide',!ys.length);
+ const hArt=art?`<div class="card bl"><h3>Articles les plus achetés</h3><p class="mute" style="margin:0 0 8px">Du ${dfr(art.du)} au ${dfr(art.au)}, ${nf0.format(art.n)} articles pour ${eu0(art.tot)} HT.</p><table><thead><tr><th>Article</th><th class="xm">Quantité</th><th>Achats HT</th></tr></thead><tbody>${JSON.parse(art.l).slice(0,20).map(([n,q,v])=>`<tr><td>${esc(n)}</td><td class="n xm">${nf0.format(q)}</td><td class="n">${eu0(v)}</td></tr>`).join('')}</tbody></table></div>`:'';
+ if(!ys.length){$('f-corps').innerHTML=vide('Pas encore de journal des achats.')+hArt;return}
+ const y=$('f-an').value=ys.includes(o)?o:ys[0],P=y-1,M=achMois(y),ms=M.map(m=>m.mois),Q=achMois(P).filter(m=>ms.includes(m.mois)),cmp=Q.length===M.length&&!M.some(m=>m.part),so=(L,f)=>L.reduce((t,m)=>t+m[f],0),H=so(M,'ht'),HP=so(Q,'ht');
+ const F={};for(const [L,i] of [[M,0],[Q,1]])for(const m of L)for(const [n,[v,c]] of Object.entries(JSON.parse(m.f))){const x=F[n]=F[n]||[0,0,0];x[i]+=v;if(!i)x[2]+=c}
+ const D=M.flatMap(m=>JSON.parse(m.dbl)),max=Math.max(...M.map(m=>m.ht)),SF=Object.entries(F).sort((a,b)=>b[1][0]-a[1][0]);
+ $('f-corps').innerHTML=`<div class="card"><p class="mute" style="margin:0">Achats HT ${y}${M.length<12?`, ${M.length} mois`:''}</p><b class="gros n">${eu0(H)}</b><p style="margin:6px 0 0">${nf0.format(so(M,'n'))} factures chez ${SF.filter(x=>x[1][2]).length} fournisseurs.${cmp?` <b class="n">${sg0(H-HP)}</b> par rapport aux mêmes mois de ${P} (${sp1(evo(H,HP))} %).`:''}</p>
+  <div class="bm">${MOIS.map((n,i)=>{const m=M.find(x=>x.mois===i+1);return`<span title="${n} : ${m?eu0(m.ht):'pas importé'}"><b class="n">${m?nf.format(m.ht/1e6):''}</b><i style="height:${m?Math.max(3,m.ht/max*100):0}%"></i>${n.slice(0,i===5||i===6?4:3)}</span>`}).join('')}</div><p class="mute" style="margin:6px 0 0;font-size:15px">En millions d'euros HT.${M.some(m=>m.part)?' Un des mois importés n\'est pas complet.':''}</p></div>
+  ${D.length?`<details class="card pli" open><summary>${D.length} facture${D.length>1?'s':''} à vérifier, ${eu0(D.reduce((t,x)=>t+x[2]*x[4],0))} HT</summary><p class="mute" style="margin:0 0 8px">Même fournisseur, même numéro, même montant, et pas d'avoir en face : peut-être saisie deux fois.</p><table><thead><tr><th>Fournisseur</th><th>Numéro</th><th class="xm">Dates</th><th>Montant HT</th></tr></thead><tbody>${D.map(([n,no,v,d])=>`<tr><td>${esc(n)}</td><td>${esc(no)}</td><td class="n xm">${[...new Set(d)].map(dfr).join(', ')}</td><td class="n">${eur(v)}</td></tr>`).join('')}</tbody></table></details>`:''}
+  <div class="card bl"><div class="tete"><h3 style="margin:0">Par fournisseur</h3><input id="f-mot" type="search" placeholder="Chercher un fournisseur" aria-label="Chercher un fournisseur" style="width:min(100%,290px)" value="${esc(fMot)}"></div><table id="f-tab"></table><p style="margin:12px 0 0"><button id="f-tout"></button></p></div>${hArt}`;
+ const dess=()=>{const L=SF.filter(x=>x[1][0]||x[1][1]).filter(x=>x[0].includes(nomF(fMot))),V=fTout||fMot?L:L.slice(0,15);$('f-tab').innerHTML=`<thead><tr><th>Fournisseur</th><th class="xm">Part</th><th class="xm">Factures</th><th>${y}</th>${cmp?`<th class="xm">${P}</th><th>Écart</th>`:''}</tr></thead><tbody>${V.map(([n,[v,p,c]])=>`<tr><td>${esc(n)}</td><td class="xm" style="width:150px"><span class="pr" title="${p1(v/H*100)}"><i style="width:${Math.max(0,v/Math.max(1,SF[0][1][0])*100)}%"></i></span></td><td class="n xm">${c}</td><td class="n">${eu0(v)}</td>${cmp?`<td class="n mute xm">${p?eu0(p):'—'}</td><td class="n">${p?sg0(v-p):'pas en '+P}</td>`:''}</tr>`).join('')||'<tr><td>Aucun fournisseur à ce nom.</td></tr>'}</tbody>`;$('f-tout').classList.toggle('hide',!!fMot||L.length<=15);$('f-tout').textContent=fTout?'Voir les 15 premiers':`Voir les ${L.length} fournisseurs`};
+ dess();$('f-mot').oninput=e=>{fMot=e.target.value;dess()};$('f-tout').onclick=()=>{fTout=!fTout;dess()}}
+$('f-an').addEventListener('change',renderAchats);
+
+// ===== stock =====
+function renderStock(){const L=typ('stock').sort((a,b)=>b.date.localeCompare(a.date)),o=$('k-date').value;$('k-date').innerHTML=L.map(d=>`<option value="${d.date}">${dfr(d.date)}</option>`).join('');$('k-date').classList.toggle('hide',!L.length);if(!L.length){$('k-corps').innerHTML=vide('Pas encore d\'état de stock.');return}
+ const d=L.find(x=>x.date===o)||L[0],av=L[L.indexOf(d)+1],R1=Object.entries(d.dep).sort((a,b)=>b[1]-a[1]),max=Math.max(1,...R1.map(x=>x[1])),G=JSON.parse(d.neg);$('k-date').value=d.date;const nom=k=>(NOM[k]||k[0]+k.slice(1).toLowerCase()).split(' (')[0];
+ $('k-corps').innerHTML=`<div class="card"><p class="mute" style="margin:0">Valeur du stock HT, le ${dfr(d.date)}</p><b class="gros n">${eu0(d.tot)}</b><p style="margin:6px 0 16px">${nf0.format(d.n)} articles, au dernier prix d'achat.${av?` <b class="n">${sg0(d.tot-av.tot)}</b> par rapport au ${dfr(av.date)}.`:''}</p>
+  <table><thead><tr><th>Rayon</th><th></th><th>Valeur HT</th><th class="xm">Part</th></tr></thead><tbody>${R1.map(([k,v])=>`<tr><td>${esc(nom(k))}</td><td style="width:38%"><span class="pr"><i style="width:${Math.max(0,v/max*100)}%"></i></span></td><td class="n">${eu0(v)}</td><td class="n xm">${p1(v/d.tot*100)}</td></tr>`).join('')}</tbody></table></div>
+  ${d.nn?`<div class="card bl"><h3>${nf0.format(d.nn)} articles en stock négatif</h3><p class="mute" style="margin:0 0 8px">Ils font baisser la valeur du stock de ${eu0(Math.abs(d.nv))}. Souvent : une livraison pas saisie, ou un article vendu sous un autre code.</p><table><thead><tr><th>Article</th><th class="xm">Rayon</th><th>Quantité</th><th>Valeur HT</th></tr></thead><tbody>${G.slice(0,25).map(([n,q,v,k])=>`<tr><td>${esc(n)}</td><td class="xm">${esc(nom(k))}</td><td class="n">${mo(nf0.format(q))}</td><td class="n">${mo(eur(v))}</td></tr>`).join('')}</tbody></table>${d.nn>25?'<p class="mute" style="margin:8px 0 0;font-size:15px">Les 25 plus gros en valeur.</p>':''}</div>`:''}`}
+$('k-date').addEventListener('change',renderStock);
 
 // ===== historique =====
 function renderHist(){const L=moisListe();
@@ -822,9 +970,9 @@ if(!window.firebase){msg('status','Impossible de charger Firebase. Vérifie ta c
  $('l-forgot').addEventListener('click',async()=>{const m=$('l-mail').value.trim();if(!m)return lmsg('Tape d\'abord ton e-mail.');try{await auth.sendPasswordResetEmail(m);lmsg('E-mail de réinitialisation envoyé à '+m+'.')}catch(e){lmsg(errFr(e))}});
  $('logout').addEventListener('click',()=>auth.signOut());
  const err=e=>msg('status','Erreur de lecture : '+(e?.message||e));
- function ecouterDonnees(m){stop(dataUnsub);A={};E={};
+ function ecouterDonnees(m){stop(dataUnsub);A={};E={};W={};
   const q=c=>m?db.collection(c).where('magasin','==',m):db.collection(c);
-  dataUnsub.push(q('analyses').onSnapshot(s=>{A={};R={};for(const d of s.docs){const x=d.data();if(x.type==='reel')R[d.id]=x;else if(x.magasin)A[d.id]=x}fin()},err));
+  dataUnsub.push(q('analyses').onSnapshot(s=>{A={};R={};W={};for(const d of s.docs){const x=d.data();if(x.type==='reel')R[d.id]=x;else if(x.type)W[d.id]=x;else if(x.magasin)A[d.id]=x}fin()},err));
   dataUnsub.push(q('evaluations').onSnapshot(s=>{E={};for(const d of s.docs)E[d.id]=d.data();fin()},err))}
  function fin(){msg('status','');render()}
  auth.onAuthStateChanged(u=>{stop(unsub);stop(dataUnsub);A={};E={};ACC={};DEM={};lock=undefined;cur=null;
