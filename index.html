@@ -24,12 +24,12 @@ DONNÉES (Firestore, écoutées par ecouterDonnees)
 LIENS IMPORTANTS
 - calc (un mois) puis tot (total) servent à tableau, ventes, historique, rapports et reel : tout changement les touche tous
 - saveEval écrit aussi les ventes du secteur dans analyses
-- lignesPdf et RX servent aux deux imports PDF (ventes et excel)
+- lireMois (xLirePdf, lignesPdf, RX) sert aux deux imports PDF, ventes et excel : mois entier, total contrôlé, PDF du même mois additionnés
 - DEPS, SECS, ALIAS : rayons de l'appli ; XR, XD : colonnes du fichier Excel
 
 RÈGLES ET PIÈGES
-- toujours HT dans l'appli (le total TTC sert seulement à comprendre) ; Windepa donne TTC puis HT, lirePdf garde le plus petit. L'Excel garde TTC, HT et marge en euros
-- mars 2026 = deux PDF Windepa à additionner : xPdfs le fait, l'import de l'écran ventes ne le fait pas
+- toujours HT dans l'appli (le total TTC sert seulement à comprendre) ; Windepa donne TTC puis HT. L'Excel garde TTC, HT et marge en euros
+- mars 2026 = deux PDF Windepa à choisir ensemble pour les additionner
 - marge réelle : année entière et magasin entier seulement
 - total de marge : additionner les euros puis diviser par les ventes, jamais la moyenne des pourcentages
 - sSale et mSale protègent une saisie non enregistrée : les garder
@@ -247,12 +247,12 @@ tr.sum td{font-weight:700;background:var(--card2)}
    <label>Comparée à<input id="s-anneeP" type="number" inputmode="numeric" min="2019" max="2039"></label>
   </div>
   <div class="imp">
-   <div class="drop"><b>PDF Windepa <span class="yN"></span></b><input type="file" id="s-pdfN" accept="application/pdf"><div id="s-msgN"></div></div>
-   <div class="drop"><b>PDF Windepa <span class="yP"></span></b><input type="file" id="s-pdfP" accept="application/pdf"><div id="s-msgP"></div></div>
+   <div class="drop"><b>PDF Windepa <span class="yN"></span></b><input type="file" id="s-pdfN" accept="application/pdf" multiple><div id="s-msgN"></div></div>
+   <div class="drop"><b>PDF Windepa <span class="yP"></span></b><input type="file" id="s-pdfP" accept="application/pdf" multiple><div id="s-msgP"></div></div>
   </div>
   <div class="row" id="s-ttc" style="margin-top:14px"><label>Total ventes TTC <span class="yN"></span><input id="s-ttcN" inputmode="decimal"></label><label>Total ventes TTC <span class="yP"></span><input id="s-ttcP" inputmode="decimal"></label></div>
   <p class="mute" style="margin:12px 0 0;font-size:15px">Le total TTC se remplit avec le PDF. Il sert seulement à l'onglet « Comprendre ».</p>
-  <p class="mute" style="margin:12px 0 0;font-size:15px">C'est le document « Edition des résultats par Départements ». Tu peux aussi taper les chiffres à la main.</p>
+  <p class="mute" style="margin:12px 0 0;font-size:15px">C'est le document « Edition des résultats par Départements », du premier au dernier jour du mois. S'il y a deux PDF pour un mois (la centrale), choisis les deux ensemble. Tu peux aussi taper les chiffres à la main.</p>
  </div>
  <div id="s-groupes"></div>
  <div class="sticky"><div class="tot" id="s-tot"></div><button id="s-vider">Vider</button><button class="pri" id="s-save">Enregistrer</button></div>
@@ -601,26 +601,23 @@ async function lignesPdf(file){const pdf=await pdfjsLib.getDocument({data:await 
   const its=tc.items.filter(i=>i.str.trim()).sort((a,b)=>b.transform[5]-a.transform[5]);let y0=null,cur=null;
   for(const it of its){const y=it.transform[5];if(!cur||y0-y>6){cur=[];lignes.push(cur);y0=y}cur.push(it)}}
  return lignes.map(its=>its.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ').replace(/\s+/g,' ').trim())}
-async function lirePdf(file){let periode='';const out={};for(const l of await lignesPdf(file)){
-  const pm=l.match(/(\d{2})\/(\d{2})\/(\d{4})\s+au\s+\d{2}\/\d{2}\/\d{4}/);if(pm&&!periode)periode=pm;
-  const m=l.match(RX);if(!m)continue;
-  let n=m[1].trim().toUpperCase();n=ALIAS[n]||n;if(!NOM[n])continue;
-  // Toujours le HT : le PDF donne « CA TTC » puis « CA HT », et le HT n'est jamais le plus grand des deux
-  const ttc=num(m[2]),ht=num(m[3]);out[n]={ttc:Math.max(ttc,ht),ca:ht>0&&ttc>0?Math.min(ttc,ht):ht,marge:num(m[7])}}
- const manque=ALLD.filter(k=>!out[k]).map(k=>NOM[k]);
- return{out,periode,manque}}
+// Même lecture et mêmes contrôles que « Mon Excel » : un seul mois entier, plusieurs PDF additionnés
+async function lirePdf(files){const {P,pb}=await lireMois(files),ks=Object.keys(P);if(pb.length)throw Error(pb.join(' '));if(ks.length!==1)throw Error('Ces PDF ne sont pas du même mois.');
+ const {y,m,T,D,nb}=P[ks[0]],out={};for(const [n,v] of [...XD.map((x,i)=>[x[0],D[i]]),...XR.slice(1).map((x,i)=>[x[0],T[i+1]])]){const k=ALIAS[n]||n;if(NOM[k]&&(v[0]||v[1]))out[k]={ttc:v[0],ca:v[1],marge:v[1]?ct(v[2]/v[1]*100):0}}
+ return{out,y,m,nb,manque:ALLD.filter(k=>!out[k]).map(k=>NOM[k])}}
 for(const [inp,cote,box] of [['s-pdfN','N','s-msgN'],['s-pdfP','P','s-msgP']])$(inp).addEventListener('change',async e=>{
- const f=e.target.files[0];if(!f)return;if(!window.pdfjsLib)return msg(box,'Le lecteur de PDF ne s\'est pas chargé. Tape les chiffres à la main.');
+ const fs=[...e.target.files];if(!fs.length)return;if(!window.pdfjsLib)return msg(box,'Le lecteur de PDF ne s\'est pas chargé. Tape les chiffres à la main.');
  msg(box,'Lecture du PDF…');
- try{const {out,periode,manque}=await lirePdf(f);const ks=Object.keys(out);if(!ks.length)return msg(box,'Aucun rayon trouvé. Vérifie que c\'est bien « Edition des résultats par Départements ».');
+ try{const {out,y:py,m:pm,nb,manque}=await lirePdf(fs);const ks=Object.keys(out);
   // le PDF doit être du mois affiché : sinon on ouvre d'abord ce mois, pour ne jamais mélanger deux mois
-  if(periode){const pm=+periode[2],py=+periode[3],ya=cote==='N'?py:py+1;
+  {const ya=cote==='N'?py:py+1;
    if(+$('s-mois').value!==pm||(cote==='N'?+$('s-annee').value!==py:+$('s-anneeP').value!==py)){
     if(cote==='P'&&sSale)return msg(box,`⚠️ Ce PDF est celui ${deM(MOIS[pm-1].toLowerCase())} ${py}, pas ${deM(MOIS[$('s-mois').value-1].toLowerCase())} ${$('s-anneeP').value}. Rien n'a été rempli.`);
     $('s-mois').value=pm;$('s-annee').value=ya;$('s-anneeP').value=ya-1;sSale=false;charger()}}
+  const remp=ks.some(k=>{const v=num($(k+'-ca'+cote).value);return v&&Math.abs(v-out[k].ca)>.01});
   for(const k of ks){$(k+'-ca'+cote).value=fx(out[k].ca);$(k+'-m'+cote).value=fx(out[k].marge)}
-  $('s-ttc'+cote).value=fx(ks.reduce((t,k)=>t+out[k].ttc,0).toFixed(2));sSale=true;labels();msg(box,`${ks.length} rayons importés en HT${periode?' ('+MOIS[+periode[2]-1]+' '+periode[3]+')':''}. ${manque.length?'⚠️ Absents ou non lus dans ce PDF : '+manque.join(', ')+'.':'Tous les rayons sont lus.'} Vérifie les chiffres.`)}
- catch(err){msg(box,'Impossible de lire ce PDF : '+(err?.message||err))}});
+  $('s-ttc'+cote).value=fx(ks.reduce((t,k)=>t+out[k].ttc,0).toFixed(2));sSale=true;labels();msg(box,`${ks.length} rayons importés en HT (${MOIS[pm-1]} ${py}). ${nb>1?nb+' PDF additionnés. ':''}${remp?'⚠️ Les chiffres déjà présents ont été remplacés. S\'il y a deux PDF pour ce mois, choisis-les ensemble. ':''}${manque.length?'⚠️ Absents ou non lus dans ce PDF : '+manque.join(', ')+'.':'Tous les rayons sont lus.'} Vérifie les chiffres.`)}
+ catch(err){msg(box,'⚠️ '+(err?.message||err)+' Rien n\'a été rempli.')}finally{e.target.value=''}});
 
 // ===== Excel : le PDF Windepa remplit la feuille DONNEES du fichier « HALLES MARKET - CHIFFRES » =====
 // Une ligne par mois à partir de la ligne 5 (la première année est lue en A5), trois colonnes par rayon : CA TTC, CA HT, marge €.
@@ -628,15 +625,17 @@ for(const [inp,cote,box] of [['s-pdfN','N','s-msgN'],['s-pdfP','P','s-msgP']])$(
 const XR=[['FRUITS','LEGUME','LEGUMES'],['EPICERIE'],['BOISSONS'],['DROGUERIE'],['INFORMATIQUE'],['CONSOMMABLE'],['FRAIS'],['CONGELATION','SURGELE'],['DIVERS','FLEURS']],XD=[['FRUITS'],['LEGUME','LEGUMES']],XM='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 let xF=null,xH=null,xP={};
 const xCol=n=>{let s='';for(;n;n=(n-1-(n-1)%26)/26)s=String.fromCharCode(65+(n-1)%26)+s;return s},xLig=(x,y,m)=>{const l=5+(y-x.ya)*12+m-1;if(l<5||l>=5+x.nl)throw Error(`L'année ${y} n'existe pas dans ce fichier Excel.`);return l},ct=v=>Math.round(v*100)/100;
-async function xLirePdf(f){const L=await lignesPdf(f);let per=null,st=null;const T=XR.map(()=>[0,0,0]),D=XD.map(()=>[0,0,0]),inc=[];
- for(const l of L){per=per||l.match(/(\d\d)\/(\d\d)\/(\d{4})\s+au\s+(\d\d)\/(\d\d)\/(\d{4})/);st=st||l.match(new RegExp(`Sous Total\\s*:\\s*(${NB})\\s+(${NB})`));
+async function xLirePdf(f){const L=await lignesPdf(f);let per=null,ed=null,st=null;const T=XR.map(()=>[0,0,0]),D=XD.map(()=>[0,0,0]),inc=[];
+ for(const l of L){per=per||l.match(/(\d\d)\/(\d\d)\/(\d{4})\s+au\s+(\d\d)\/(\d\d)\/(\d{4})/);ed=ed||l.match(/Edition\s*:\s*(\d\d)\/(\d\d)\/(\d{4})/);st=st||l.match(new RegExp(`Sous Total\\s*:\\s*(${NB})\\s+(${NB})`));
   const m=l.match(RX);if(!m)continue;const n=m[1].trim().toUpperCase(),i=XR.findIndex(x=>x.includes(n));if(i<0){inc.push(n);continue}
   const d=XD.findIndex(x=>x.includes(n));[m[2],m[3],m[6]].forEach((v,j)=>{T[i][j]=ct(T[i][j]+num(v));if(d>=0)D[d][j]=ct(D[d][j]+num(v))})}
  if(!per||!T.some(x=>x[0]))throw Error(`« ${f.name} » n'est pas une « Edition des résultats par Départements ».`);
  const [,j1,m1,y1,j2,m2,y2]=per.map(Number);
  if(j1!==1||m1!==m2||y1!==y2||j2!==new Date(y1,m1,0).getDate())throw Error(`« ${f.name} » va du ${per[1]}/${per[2]}/${per[3]} au ${per[4]}/${per[5]}/${per[6]}. Il faut un mois complet.`);
+ // shortcut: un PDF édité le dernier jour avant la fermeture passe, comparer l'heure si ça arrive
+ if(ed&&new Date(+ed[3],ed[2]-1,+ed[1])<new Date(y1,m1-1,j2))throw Error(`« ${f.name} » a été édité le ${ed[1]}/${ed[2]}/${ed[3]}, avant la fin du mois : il est incomplet.`);
  if(inc.length)throw Error(`Rayon inconnu dans « ${f.name} » : ${inc.join(', ')}. Dis-le à Claude avant de continuer.`);
- const s=[0,1].map(j=>T.reduce((t,x)=>t+x[j],0));if(!st||[0,1].some(j=>Math.abs(s[j]-num(st[j+1]))>.06))throw Error(`Le total de « ${f.name} » ne correspond pas à la somme des rayons. Rien n'a été rempli.`);
+ const s=[0,1].map(j=>T.reduce((t,x)=>t+x[j],0));if(!st||[0,1].some(j=>Math.abs(s[j]-num(st[j+1]))>.06))throw Error(`Le total de « ${f.name} » ne correspond pas à la somme des rayons.`);
  return{y:y1,m:m1,T,D}}
 async function xOuvrir(buf){if(!window.JSZip)throw Error('Le lecteur Excel ne s\'est pas chargé. Recharge la page.');let z;try{z=await JSZip.loadAsync(buf)}catch(e){throw Error('Ce fichier n\'est pas un Excel .xlsx.')}const P=async n=>new DOMParser().parseFromString(await z.file(n).async('string'),'application/xml');
  const wb=await P('xl/workbook.xml'),rel=await P('xl/_rels/workbook.xml.rels');const sh=[...wb.getElementsByTagNameNS(XM,'sheet')].find(s=>s.getAttribute('name')==='DONNEES');
@@ -661,8 +660,10 @@ async function xPrendre(h,f){const o=[xH,xF];try{xH=h;xF=f;await xOuvrir(await x
 xBase('readonly',s=>s.get('h')).then(h=>{if(h&&!xH&&!xF){xH=h;xNom()}}).catch(()=>{});
 $('x-choix').addEventListener('click',async()=>{if(!window.showOpenFilePicker)return $('x-fich').click();try{const [h]=await showOpenFilePicker({types:[{description:'Excel',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx']}}]});await xPrendre(h,null)}catch(e){if(e.name!=='AbortError')xErr('x-msg',e)}});
 $('x-fich').addEventListener('change',e=>{if(e.target.files[0])xPrendre(null,e.target.files[0])});
-async function xPdfs(fs){if(!fs.length)return;msg('x-msg','');msg('x-msgP','Lecture du PDF…');xP={};const vus=new Set(),pb=[];
- for(const f of fs)try{const p=await xLirePdf(f),k=ym(p.y,p.m),s=k+JSON.stringify(p.T);if(vus.has(s))continue;vus.add(s);if(xP[k]){xP[k].nb++;for(const q of ['T','D'])p[q].forEach((r,i)=>r.forEach((v,j)=>xP[k][q][i][j]=ct(xP[k][q][i][j]+v)))}else xP[k]={...p,nb:1}}catch(e){pb.push(e?.message||e)}
+async function lireMois(fs){const P={},vus=new Set(),pb=[];
+ for(const f of fs)try{const p=await xLirePdf(f),k=ym(p.y,p.m),s=k+JSON.stringify(p.T);if(vus.has(s))continue;vus.add(s);if(P[k]){P[k].nb++;for(const q of ['T','D'])p[q].forEach((r,i)=>r.forEach((v,j)=>P[k][q][i][j]=ct(P[k][q][i][j]+v)))}else P[k]={...p,nb:1}}catch(e){pb.push(e?.message||e)}
+ return{P,pb}}
+async function xPdfs(fs){if(!fs.length)return;msg('x-msg','');msg('x-msgP','Lecture du PDF…');xP={};const {P,pb}=await lireMois(fs);xP=P;
  const n=Object.keys(xP).length,deux=Object.values(xP).filter(p=>p.nb>1).map(p=>MOIS[p.m-1]+' '+p.y);
  msg('x-msgP',(n?`${n} mois lu${n>1?'s':''}. Total contrôlé avec Windepa.`:'')+(deux.length?` Plusieurs PDF additionnés pour : ${deux.join(', ')}.`:'')+(pb.length?' ⚠️ '+pb.join(' '):''));try{await xVoir()}catch(e){xErr('x-msg',e)}}
 $('x-pdf').addEventListener('change',e=>xPdfs([...e.target.files]));
