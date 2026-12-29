@@ -235,6 +235,12 @@ tr.sum td{font-weight:700;background:var(--card2)}tr.sum td:first-child,#t-ray .
 .dep label{font-size:15px;color:var(--mute)}
 .dep.th{border:0;padding:0;font-size:15px;color:var(--mute);text-align:end}
 .dep .res{text-align:end;line-height:1.25}.dep .res small{display:block;font-size:14px}
+button.exp{white-space:nowrap;border:0;background:none;color:inherit;font:inherit;text-align:end;padding:4px 30px 4px 8px;min-height:44px;border-radius:14px;position:relative}button.exp:hover{background:var(--card2)}
+button.exp::after{content:"?";position:absolute;right:3px;top:50%;translate:0 -50%;width:20px;height:20px;border-radius:50%;background:var(--card2);color:var(--ink);font:700 13px/20px Figtree,system-ui,sans-serif;text-align:center}button.exp:hover::after{background:var(--acc);color:#17191d}
+.dep.th span:last-child{padding-inline-end:30px}
+#bulle{position:absolute;inset:auto;margin:0;width:min(340px,calc(100vw - 24px));border:0;border-radius:24px;padding:18px 20px;background:var(--acc);color:#17191d;box-shadow:0 10px 34px rgb(0 0 0/.28);overflow:visible;font-size:16px;line-height:1.4}
+#bulle::after{content:"";position:absolute;left:var(--fl);width:18px;height:18px;background:var(--acc);rotate:45deg;border-radius:4px;bottom:-7px}#bulle.bas::after{bottom:auto;top:-7px}
+#bulle h4{font-size:17px;margin:0 0 8px}#bulle p{margin:10px 0 0}#bulle dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:3px 14px}#bulle dd{margin:0;text-align:end}#bulle .t{font-weight:700;border-top:1px solid rgb(0 0 0/.3);padding-top:3px}
 #s-groupes .dep label span{display:none}
 #e-ventes .dep,#m-groupes .dep{grid-template-columns:1fr 1fr}#e-ventes .dep h4{grid-column:1/-1}
 #c-res td:first-child{white-space:normal}@media (max-width:640px){#c-res small{font-size:13px!important}#c-res td{font-size:14px}#c-res td.n{padding-left:6px}}.m3{display:grid;grid-template-columns:minmax(120px,1fr) 1fr 1fr;gap:10px;align-items:center}.m3 input{text-align:end}.m3 b{text-align:end}
@@ -257,6 +263,7 @@ tr.sum td{font-weight:700;background:var(--card2)}tr.sum td:first-child,#t-ray .
   <p class="mute" style="margin:12px 0 0;font-size:15px">Le nombre de clients est dans Windepa, « Fréquentation horaire ». Avec lui, l'accueil montre le panier moyen.</p>
  </div>
  <div id="s-groupes"></div>
+ <div id="bulle" popover role="note"></div>
  <div class="sticky"><div class="tot" id="s-tot"></div><button id="s-vider">Vider</button><button class="pri" id="s-save">Enregistrer</button></div>
  <p class="status" id="s-msg" style="margin-top:10px"></p>
 </section>
@@ -636,9 +643,18 @@ function garde(o,v){for(const s of ['N','P'])if(o&&(+o['ca'+s]||0)===v['ca'+s]&&
 function lire(){const old=A[mag+'_'+ym($('s-annee').value,$('s-mois').value)],meme=old&&+old.anneeComparaison===+$('s-anneeP').value,aut={};if(old?.autN)aut.autN=old.autN;if(meme&&old.autP)aut.autP=old.autP;const deps={};for(const k of ALLD)deps[k]=garde(old?.deps?.[k],{caN:num($(k+'-caN').value),caP:num($(k+'-caP').value),mN:num($(k+'-mN').value),mP:num($(k+'-mP').value)});
  return{magasin:mag,annee:+$('s-annee').value,mois:+$('s-mois').value,anneeComparaison:+$('s-anneeP').value,ttcN:num($('s-ttcN').value),ttcP:num($('s-ttcP').value),clN:num($('s-clN').value),clP:num($('s-clP').value),...aut,deps}}
 function calcSaisie(){const a=lire(),c=calc(a);
- for(const k of ALLD){const x=c[k];$(k+'-res').innerHTML=x.vide?'':`${eu0(x.gN)}<small class="${cls(x.dr)}">${x.caP?sg0(x.dr):''}</small>`}
- SECS.forEach((g,i)=>{const t=tot(c,g.d);$('g'+i).className=cls(t.dr);$('g'+i).textContent=t.caN&&t.caP?`${sg0(t.dr)} de marge`:''});
+ for(const k of ALLD){const x=c[k];$(k+'-res').innerHTML=x.vide?'':`<button type="button" class="exp" data-exp="${k}" aria-label="Expliquer : ${NOM[k]}">${eu0(x.gN)}<small class="${cls(x.dr)}">${x.caP&&x.caN?sg0(x.dr)+' vs '+a.anneeComparaison:''}</small></button>`}
+ SECS.forEach((g,i)=>{const t=tot(c,g.d);$('g'+i).className=cls(t.dr);$('g'+i).innerHTML=t.caN&&t.caP?`<button type="button" class="exp" data-exp="g${i}" aria-label="Expliquer : ${g.nom}">${sg0(t.dr)} vs ${a.anneeComparaison}</button>`:''});
  const T=tot(c,ALLD);$('s-tot').innerHTML=T.caN||T.caP?`Ventes <b class="n">${eu0(T.caN)}</b> &nbsp; Il reste <b class="n">${eu0(T.gN)}</b>${T.caP?` &nbsp; soit <b class="n ${cls(T.dr)}">${sg0(T.dr)}</b>`:''}`:'Aucun chiffre pour ce mois.'}
+// bulle d'explication d'un rayon (ou d'un secteur, g0 à g2), avec les chiffres affichés à l'écran
+function bulleTexte(id){const a=lire(),c=calc(a),g=/^g\d$/.test(id)&&SECS[id[1]],x=g?tot(c,g.d):c[id],y=a.annee,P=a.anneeComparaison,nom=g?g.nom:NOM[id].split(' (')[0],m=MOIS[a.mois-1].toLowerCase();
+ let h=`<h4>${nom}, ${m} ${y}</h4><dl><dt>Ventes HT</dt><dd class="n">${eu0(x.caN)}</dd><dt>Prix d'achat de la marchandise</dt><dd class="n">− ${eu0(x.caN-x.gN)}</dd><dt class="t">Il reste au magasin</dt><dd class="n t">${eu0(x.gN)}</dd></dl>`;
+ if(x.caP&&x.caN){const v=x.caN-x.caP,q=x.mN-x.mP,mv=v>=0,mm=q>=0,ou=mv===mm?'et':'mais';
+  h+=`<p>En ${m} ${P}, il restait ${eu0(x.gP)}. Donc <b class="n">${eu0(Math.abs(x.dr))} de ${x.dr>=0?'plus':'moins'}</b> cette année.</p><p><b>Pourquoi ?</b> Tu as vendu ${eu0(Math.abs(v))} de ${mv?'plus':'moins'}, ${ou} la marge ${Math.abs(q)<.005?'n\'a pas bougé':`est ${mm?'montée':'descendue'} de ${nf.format(x.mP)} % à ${nf.format(x.mN)} %`}.</p>`}
+ return h+'<p>Il faut encore payer les salaires, le loyer et les charges avec cet argent.</p>'}
+$('s-groupes').addEventListener('click',e=>{const b=e.target.closest('[data-exp]');if(!b)return;const B=$('bulle');B.innerHTML=bulleTexte(b.dataset.exp);B.showPopover();
+ const r=b.getBoundingClientRect(),w=B.offsetWidth,h=B.offsetHeight,L=document.documentElement.clientWidth,x=Math.max(12,Math.min(r.right-w+12,L-w-12)),bas=r.top-h-14<8;B.classList.toggle('bas',bas);
+ B.style.left=x+scrollX+'px';B.style.top=(bas?r.bottom+12:r.top-h-12)+scrollY+'px';B.style.setProperty('--fl',Math.max(20,Math.min(r.right-22-x,w-38))+'px')});
 function charger(){const a=A[mag+'_'+ym($('s-annee').value,$('s-mois').value)];for(const k of ALLD){const x=a?.deps?.[k]||{};$(k+'-caN').value=fx(x.caN);$(k+'-caP').value=fx(x.caP);$(k+'-mN').value=fx(x.mN);$(k+'-mP').value=fx(x.mP)}for(const t of ['ttcN','ttcP','clN','clP'])$('s-'+t).value=fx(a?.[t]);if(a)$('s-anneeP').value=a.anneeComparaison;labels()}
 $('s-mois').addEventListener('change',()=>{sSale=false;charger()});
 $('s-annee').addEventListener('input',()=>{$('s-anneeP').value=(+$('s-annee').value||0)-1;sSale=false;charger()});
