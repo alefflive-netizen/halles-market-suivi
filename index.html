@@ -97,6 +97,7 @@ tr.sum td{font-weight:700;background:var(--card2)}
  .gm{gap:1px}.gm .z span{font-size:12px}.gm button{font-size:13px}
  .sous a{padding:0 12px;font-size:16px}
 }
+@media (max-width:380px){td,th{padding-inline:3px}.card{padding:14px 12px}}
 </style>
 <header>
  <div class="hd">
@@ -338,9 +339,11 @@ const REP={O:'OUI',N:'NON',A:'À améliorer'};
 // ===== outils =====
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const nf=new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
+// milliers séparés par une vraie espace, plus lisible que l'espace fine
+const nbf=(l,o)=>{const f=new Intl.NumberFormat(l,o);return{format:v=>f.format(v).replace(/\u202f/g,'\u00a0')}};
+const nf=nbf('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const eur=v=>nf.format(v||0)+' €',sg=v=>(v>0?'+':'')+nf.format(v||0),cls=v=>v>0?'up':v<0?'down':'';
-const nf0=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}),nf1=new Intl.NumberFormat('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1});
+const nf0=nbf('fr-FR',{maximumFractionDigits:0}),nf1=nbf('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1});
 const mo=t=>t.replace('-','−'),eu0=v=>mo(nf0.format(Math.round(v)||0))+' €',sg0=v=>(Math.round(v)>0?'+':'')+eu0(v),p1=v=>nf1.format(v)+' %',sp1=v=>mo((v>=.05?'+':'')+nf1.format(Math.abs(v)<.05?0:v));
 const pct=v=>sg(v)+' %',pts=v=>sg(v)+' pts',evo=(a,p)=>p?(a-p)/p*100:0;
 const ym=(a,m)=>a+'-'+String(m).padStart(2,'0');
