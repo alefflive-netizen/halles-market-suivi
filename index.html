@@ -239,6 +239,7 @@ button.exp{white-space:nowrap;border:0;background:none;color:inherit;font:inheri
 button.exp::after{content:"?";position:absolute;right:3px;top:50%;translate:0 -50%;width:20px;height:20px;border-radius:50%;background:var(--card2);color:var(--ink);font:700 13px/20px Figtree,system-ui,sans-serif;text-align:center}button.exp:hover::after{background:var(--acc);color:#17191d}
 .dep.th span:last-child{padding-inline-end:30px}
 #bulle{position:absolute;inset:auto;margin:0;width:min(340px,calc(100vw - 24px));border:0;border-radius:24px;padding:18px 20px;background:var(--acc);color:#17191d;box-shadow:0 10px 34px rgb(0 0 0/.28);overflow:visible;font-size:16px;line-height:1.4}
+#bulle{scroll-margin:80px 0 calc(var(--nav) + 16px)}@media (max-width:380px){button.exp{white-space:normal}}
 #bulle::after{content:"";position:absolute;left:var(--fl);width:18px;height:18px;background:var(--acc);rotate:45deg;border-radius:4px;bottom:-7px}#bulle.bas::after{bottom:auto;top:-7px}
 #bulle h4{font-size:17px;margin:0 0 8px}#bulle p{margin:10px 0 0}#bulle dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:3px 14px}#bulle dd{margin:0;text-align:end}#bulle .t{font-weight:700;border-top:1px solid rgb(0 0 0/.3);padding-top:3px}
 #s-groupes .dep label span{display:none}
@@ -654,7 +655,7 @@ function bulleTexte(id){const a=lire(),c=calc(a),g=/^g\d$/.test(id)&&SECS[id[1]]
  return h+'<p>Il faut encore payer les salaires, le loyer et les charges avec cet argent.</p>'}
 $('s-groupes').addEventListener('click',e=>{const b=e.target.closest('[data-exp]');if(!b)return;const B=$('bulle');B.innerHTML=bulleTexte(b.dataset.exp);B.showPopover();
  const r=b.getBoundingClientRect(),w=B.offsetWidth,h=B.offsetHeight,L=document.documentElement.clientWidth,x=Math.max(12,Math.min(r.right-w+12,L-w-12)),bas=r.top-h-14<8;B.classList.toggle('bas',bas);
- B.style.left=x+scrollX+'px';B.style.top=(bas?r.bottom+12:r.top-h-12)+scrollY+'px';B.style.setProperty('--fl',Math.max(20,Math.min(r.right-22-x,w-38))+'px')});
+ B.style.left=x+scrollX+'px';B.style.top=(bas?r.bottom+12:r.top-h-12)+scrollY+'px';B.style.setProperty('--fl',Math.max(20,Math.min(r.right-22-x,w-38))+'px');B.scrollIntoView({block:'nearest'})});
 function charger(){const a=A[mag+'_'+ym($('s-annee').value,$('s-mois').value)];for(const k of ALLD){const x=a?.deps?.[k]||{};$(k+'-caN').value=fx(x.caN);$(k+'-caP').value=fx(x.caP);$(k+'-mN').value=fx(x.mN);$(k+'-mP').value=fx(x.mP)}for(const t of ['ttcN','ttcP','clN','clP'])$('s-'+t).value=fx(a?.[t]);if(a)$('s-anneeP').value=a.anneeComparaison;labels()}
 $('s-mois').addEventListener('change',()=>{sSale=false;charger()});
 $('s-annee').addEventListener('input',()=>{$('s-anneeP').value=(+$('s-annee').value||0)-1;sSale=false;charger()});
