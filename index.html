@@ -20,7 +20,8 @@ Un seul fichier, publié par GitHub Pages. Règles d'accès aux données : fires
 
 DONNÉES (Firestore, écoutées par ecouterDonnees)
 - analyses/{magasin}_{AAAA-MM} : deps[rayon] = caN, caP, mN, mP (N = année, P = année comparée, m = marge en %) ; ttcN, ttcP = total TTC du mois -> A
-- deps[rayon] garde aussi t, q, g + N/P = TTC, quantité, marge exacte en euros (enlevés si le chiffre est changé à la main) ; autN, autP = Divers et fleurs [ttc, ht, marge, quantité] ; clN, clP = clients
+- deps[rayon] garde aussi t, q, g + N/P = TTC, quantité, marge exacte en euros (enlevés si le chiffre est changé à la main) ; clN, clP = clients
+- HYGIENE = droguerie + divers + fleurs de Windepa (demande de Gustavo, 02/01/2027) : docsMois les additionne. L'Excel garde la colonne Divers à part ; stock et clients par rayon : droguerie seule
 - analyses/{magasin}_achats_{AAAA-MM}, _stock_{date}, _articles_{du}_{au}, _clients_{du}_{au} : champ type -> W. Les listes sont du JSON en texte (Firestore refuse les listes de listes)
 - analyses/{magasin}_reel_{année}_1-12 : type "reel", achats et stocks -> R
 - evaluations/{magasin}_{secteur}_{AAAA-MM} : réponses, commentaires, photos -> E ; photos/{id} : images
@@ -443,7 +444,7 @@ button.exp::after{content:"?";position:absolute;right:3px;top:50%;translate:0 -5
 {
 // ===== constantes =====
 const MOIS=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
-const DEPS=[['FRUITS','Fruits'],['LEGUMES','Légumes'],['FRAIS','Frais'],['SURGELE','Surgelé'],['EPICERIE','Épicerie'],['BOISSONS','Boissons'],['HYGIENE','Hygiène (droguerie)'],['CONSOMMABLE','Consommable'],['INFORMATIQUE','Informatique']];
+const DEPS=[['FRUITS','Fruits'],['LEGUMES','Légumes'],['FRAIS','Frais'],['SURGELE','Surgelé'],['EPICERIE','Épicerie'],['BOISSONS','Boissons'],['HYGIENE','Hygiène (droguerie, divers, fleurs)'],['CONSOMMABLE','Consommable'],['INFORMATIQUE','Informatique']];
 const NOM=Object.fromEntries(DEPS);const ALLD=DEPS.map(d=>d[0]);
 const SECS=[{k:'FL',nom:'Fruits et Légumes',d:['FRUITS','LEGUMES']},{k:'FRAIS',nom:'Frais et Surgelé',d:['FRAIS','SURGELE']},{k:'SEC',nom:'Sec',d:['EPICERIE','BOISSONS','HYGIENE','CONSOMMABLE','INFORMATIQUE']}];
 const SEC=Object.fromEntries(SECS.map(s=>[s.k,s]));
@@ -550,7 +551,7 @@ let wPrec=innerWidth;addEventListener('resize',()=>{if(innerWidth!==wPrec){wPrec
 // résumé de l'année : seulement les mois enregistrés, comparés aux mêmes mois de l'année d'avant
 function resumeAn(y){const ms=anaMag().filter(a=>+a.annee===+y).sort((a,b)=>a.mois-b.mois);if(!ms.length)return'';const T=ms.map(a=>tot(calc(a),ALLD)),so=f=>T.reduce((t,x)=>t+x[f],0),N=so('caN'),P=so('caP'),gN=so('gN'),gP=so('gP'),tt=c=>ms.every(a=>a['ttc'+c])?ms.reduce((t,a)=>t+a['ttc'+c],0):0,tN=tt('N'),tP=tt('P'),cmp=T.every(x=>x.caP),pv=+y-1,cl=x=>typ('clients').find(d=>d.du===x+'-01-01'&&d.au===x+'-12-31'),c=cl(y),q=cl(pv),m=i=>MOIS[i-1].toLowerCase(),a=ms[0].mois,b=ms.at(-1).mois;
  const k=(t,v,e,d)=>`<div><span>${t}</span><b class="n">${v}</b><small class="n ${cls(d)}">${e||'&nbsp;'}</small></div>`;
- return`<h3>Année ${y}<small>${a===b?m(a):ms.length===b-a+1?`${m(a)} à ${m(b)}`:ms.length+' mois'}${cmp?`, comparé à ${pv}`:''}, sans Divers et fleurs</small></h3><div class="tuiles">`+(tN?k('Ventes TTC',eu0(tN),tP?sp1(evo(tN,tP))+' %':'',tN-tP):'')+k('Ventes HT',eu0(N),cmp?sp1(evo(N,P))+' %':'',cmp?N-P:0)+k('Il reste (marge Windepa)',eu0(gN),cmp?sg0(gN-gP):'',cmp?gN-gP:0)+k('Taux de marge',p1(gN/N*100),cmp?sp1(gN/N*100-gP/P*100)+' pt':'',cmp?gN/N-gP/P:0)+(c?k('Passages en caisse',nf0.format(c.cl),q?sp1(evo(c.cl,q.cl))+' %':'',q?c.cl-q.cl:0):'')+'</div>'}
+ return`<h3>Année ${y}<small>${a===b?m(a):ms.length===b-a+1?`${m(a)} à ${m(b)}`:ms.length+' mois'}${cmp?`, comparé à ${pv}`:''}</small></h3><div class="tuiles">`+(tN?k('Ventes TTC',eu0(tN),tP?sp1(evo(tN,tP))+' %':'',tN-tP):'')+k('Ventes HT',eu0(N),cmp?sp1(evo(N,P))+' %':'',cmp?N-P:0)+k('Il reste (marge Windepa)',eu0(gN),cmp?sg0(gN-gP):'',cmp?gN-gP:0)+k('Taux de marge',p1(gN/N*100),cmp?sp1(gN/N*100-gP/P*100)+' pt':'',cmp?gN/N-gP/P:0)+(c?k('Passages en caisse',nf0.format(c.cl),q?sp1(evo(c.cl,q.cl))+' %':'',q?c.cl-q.cl:0):'')+'</div>'}
 const deM=m=>(/^[ao]/.test(m)?"d'":'de ')+m;
 const moisP=(k,P)=>MOIS[+k.slice(5)-1].toLowerCase()+' '+P;
 function renderTableau(){
@@ -682,8 +683,8 @@ function labels(){const n=$('s-annee').value,p=$('s-anneeP').value;
  document.querySelectorAll('.yN').forEach(e=>e.textContent=n);document.querySelectorAll('.yP').forEach(e=>e.textContent=p);calcSaisie()}
 // garde le TTC, la quantité et la marge exacte de Windepa tant que le chiffre n'a pas été changé à la main
 function garde(o,v){for(const s of ['N','P'])if(o&&(+o['ca'+s]||0)===v['ca'+s]&&(+o['m'+s]||0)===v['m'+s])for(const f of ['t','q','g'])if(o[f+s]!=null)v[f+s]=o[f+s];return v}
-function lire(){const old=A[mag+'_'+ym($('s-annee').value,$('s-mois').value)],meme=old&&+old.anneeComparaison===+$('s-anneeP').value,aut={};if(old?.autN)aut.autN=old.autN;if(meme&&old.autP)aut.autP=old.autP;const deps={};for(const k of ALLD)deps[k]=garde(old?.deps?.[k],{caN:num($(k+'-caN').value),caP:num($(k+'-caP').value),mN:num($(k+'-mN').value),mP:num($(k+'-mP').value)});
- return{magasin:mag,annee:+$('s-annee').value,mois:+$('s-mois').value,anneeComparaison:+$('s-anneeP').value,ttcN:num($('s-ttcN').value),ttcP:num($('s-ttcP').value),clN:num($('s-clN').value),clP:num($('s-clP').value),...aut,deps}}
+function lire(){const old=A[mag+'_'+ym($('s-annee').value,$('s-mois').value)];const deps={};for(const k of ALLD)deps[k]=garde(old?.deps?.[k],{caN:num($(k+'-caN').value),caP:num($(k+'-caP').value),mN:num($(k+'-mN').value),mP:num($(k+'-mP').value)});
+ return{magasin:mag,annee:+$('s-annee').value,mois:+$('s-mois').value,anneeComparaison:+$('s-anneeP').value,ttcN:num($('s-ttcN').value),ttcP:num($('s-ttcP').value),clN:num($('s-clN').value),clP:num($('s-clP').value),deps}}
 function calcSaisie(){const a=lire(),c=calc(a);{const t=tot(c,ALLD);$('s-htN').textContent=t.caN?eur(t.caN):'—';$('s-htP').textContent=t.caP?eur(t.caP):'—'}$('s-an').innerHTML=resumeAn(a.annee);
  for(const k of ALLD){const x=c[k];$(k+'-res').innerHTML=x.vide?'':`<button type="button" class="exp" data-exp="${k}" aria-label="Expliquer : ${NOM[k]}">${eu0(x.gN)}<small class="${cls(x.dr)}">${x.caP&&x.caN?sg0(x.dr)+' vs '+a.anneeComparaison:''}</small></button>`}
  SECS.forEach((g,i)=>{const t=tot(c,g.d);$('g'+i).className=cls(t.dr);$('g'+i).innerHTML=t.caN&&t.caP?`<button type="button" class="exp" data-exp="g${i}" aria-label="Expliquer : ${g.nom}">${sg0(t.dr)} vs ${a.anneeComparaison}</button>`:''});
@@ -901,11 +902,11 @@ function docsClients(C){const X={},vus=new Set();for(const c of C){const s=JSON.
  return Object.entries(X).map(([id,d])=>({id,d}))}
 // un mois de résultats va dans son année, et dans l'année suivante comme point de comparaison
 function docsMois(P){const X={},ks=Object.keys(P).sort(),g=(y,m)=>{const k=ym(y,m),id=mag+'_'+k;return X[k]||(X[k]={id,d:A[id]?JSON.parse(JSON.stringify(A[id])):{magasin:mag,annee:y,mois:m,anneeComparaison:y-1,deps:{}}})};
- const met=(d,c,p)=>{let ttc=0;const V=(n,i,D)=>{const [t,h,mg]=D[i],q=n.reduce((a,x)=>a+(p.Q[x]||0),0);return[t,h,mg,q]};
-  for(const [n,i,D] of [...XD.map((n,i)=>[n,i,p.D]),...XR.map((n,i)=>[n,i,p.T]).slice(1,-1)]){const k=ALIAS[n[0]]||n[0],[t,h,mg,q]=V(n,i,D);ttc+=t;d.deps[k]={...d.deps[k],['ca'+c]:h,['m'+c]:h?ct(mg/h*100):0,['t'+c]:t,['g'+c]:mg,['q'+c]:q}}
-  d['ttc'+c]=ct(ttc);d['aut'+c]=V(XR.at(-1),XR.length-1,p.T)};
+ const met=(d,c,p)=>{let ttc=0;const V=(n,i,D)=>{const [t,h,mg]=D[i],q=n.reduce((a,x)=>a+(p.Q[x]||0),0);return[t,h,mg,q]},Z=V(XR.at(-1),XR.length-1,p.T);
+  for(const [n,i,D] of [...XD.map((n,i)=>[n,i,p.D]),...XR.map((n,i)=>[n,i,p.T]).slice(1,-1)]){const k=ALIAS[n[0]]||n[0],[t,h,mg,q]=V(n,i,D).map((v,j)=>k==='HYGIENE'?ct(v+Z[j]):v);ttc+=t;d.deps[k]={...d.deps[k],['ca'+c]:h,['m'+c]:h?ct(mg/h*100):0,['t'+c]:t,['g'+c]:mg,['q'+c]:q}}
+  d['ttc'+c]=ct(ttc);delete d['aut'+c]};
  for(const k of ks){const p=P[k],{y,m}=p,suiv=A[mag+'_'+ym(y+1,m)],ici=A[mag+'_'+k],s=P[ym(y+1,m)]||suiv&&+suiv.anneeComparaison===y;if(s)met(g(y+1,m).d,'P',p);if(!s||ici)met(g(y,m).d,'N',p)}
- for(const {d} of Object.values(X)){const v=A[mag+'_'+ym(d.annee-1,d.mois)]||X[ym(d.annee-1,d.mois)]?.d;if(v&&!ALLD.some(k=>d.deps[k]?.caP)){d.anneeComparaison=d.annee-1;for(const k of ALLD)for(const f of ['ca','m','t','g','q'])if(v.deps[k]?.[f+'N']!=null)d.deps[k]={...d.deps[k],[f+'P']:v.deps[k][f+'N']};for(const f of ['ttc','aut','cl'])if(v[f+'N'])d[f+'P']=v[f+'N']}
+ for(const {d} of Object.values(X)){const v=A[mag+'_'+ym(d.annee-1,d.mois)]||X[ym(d.annee-1,d.mois)]?.d;if(v&&!ALLD.some(k=>d.deps[k]?.caP)){d.anneeComparaison=d.annee-1;for(const k of ALLD)for(const f of ['ca','m','t','g','q'])if(v.deps[k]?.[f+'N']!=null)d.deps[k]={...d.deps[k],[f+'P']:v.deps[k][f+'N']};for(const f of ['ttc','cl'])if(v[f+'N'])d[f+'P']=v[f+'N']}
   for(const k of ALLD)d.deps[k]={caN:0,caP:0,mN:0,mP:0,...d.deps[k]}}
  return Object.values(X)}
 async function iLire(fs){if(!fs.length)return;const m0=mag;iD=[];iP={};$('i-res').classList.add('hide');msg('i-msg','');if(!window.pdfjsLib)return msg('i-lit','Le lecteur de PDF ne s\'est pas chargé. Recharge la page.');
@@ -915,7 +916,7 @@ async function iLire(fs){if(!fs.length)return;const m0=mag;iD=[];iP={};$('i-res'
   if(res.length){const q=await lireMois(res);iP=q.P;pb.push(...q.pb)}
   if(mag!==m0)return msg('i-lit','Tu as changé de magasin : dépose à nouveau tes PDF.');
   iD=[...docsMois(iP),...(J.length?docsAchats(J):[]),...docsClients(C),...D];iD.m=mag;
-  const T=Object.keys(iP).sort().map(k=>{const p=iP[k],h=p.T.reduce((t,x)=>t+x[1],0),id=mag+'_'+k,sv=A[mag+'_'+ym(p.y+1,p.m)],o=A[id]?tot(calc(A[id]),ALLD).caN+(A[id].autN?.[1]||0):sv&&+sv.anneeComparaison===p.y?tot(calc(sv),ALLD).caP+(sv.autP?.[1]||0):0;return['Résultats',lib(k)+(p.nb>1?` (${p.nb} PDF additionnés)`:''),h,o]});
+  const T=Object.keys(iP).sort().map(k=>{const p=iP[k],h=p.T.reduce((t,x)=>t+x[1],0),id=mag+'_'+k,sv=A[mag+'_'+ym(p.y+1,p.m)],o=A[id]?tot(calc(A[id]),ALLD).caN:sv&&+sv.anneeComparaison===p.y?tot(calc(sv),ALLD).caP:0;return['Résultats',lib(k)+(p.nb>1?` (${p.nb} PDF additionnés)`:''),h,o]});
   for(const {id,d} of iD){const o=W[id];if(d.type==='achats')T.push(['Achats',lib(ym(d.annee,d.mois))+(d.part?' (pas complet)':''),d.ht,o?.ht||0]);if(d.type==='stock')T.push(['Stock',dfr(d.date),d.tot,o?.tot||0]);if(d.type==='articles')T.push(['Articles achetés',`${dfr(d.du)} au ${dfr(d.au)}`,d.tot,o?.tot||0]);if(d.type==='clients')T.push(['Clients'+(d.nb>1?` (${d.nb} PDF additionnés)`:''),`${dfr(d.du)} au ${dfr(d.au)}`,d.ttc,o?.ttc||0,1])}
   $('i-res').classList.toggle('hide',!T.length);$('i-tab').innerHTML='<thead><tr><th>Document</th><th style="text-align:start">Période</th><th>Dans le PDF, HT</th><th>Déjà sur le site</th></tr></thead><tbody>'+T.map(([a,b,v,o,c])=>`<tr><td>${a}</td><td style="text-align:start">${b}</td><td class="n">${eur(v)}${c?'<small style="display:block">TTC</small>':''}</td><td class="n ${o&&v<o*.97?'down':'mute'}">${o?eur(o):'rien'}${o&&v<o*.97?'<small style="display:block">le nouveau est plus petit</small>':''}</td></tr>`).join('')+'</tbody>';
   $('i-xl').classList.toggle('hide',!Object.keys(iP).length||!(xH||xF));
@@ -932,11 +933,11 @@ $('i-ok').addEventListener('click',async()=>{if(!iD.length)return;if(!db)return 
 // ===== détail Windepa : toutes les colonnes du document =====
 function renderDetail(){const L=moisListe().filter(k=>ana(k)),ys=[...new Set(L.map(k=>k.slice(0,4)))],op=[...ys.map(y=>[y,`Année ${y}`]),...L.map(k=>[k,lib(k)])],o=$('d-per').value;$('d-per').innerHTML=op.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');$('d-tab').innerHTML=$('d-note').textContent='';if(!op.length)return;
  const k=$('d-per').value=op.some(x=>x[0]===o)?o:sel&&ana(sel)?sel:L[0],as=k.length===4?L.filter(x=>x.startsWith(k)).map(ana):[ana(k)],y=+k.slice(0,4),oc=$('d-an').value;$('d-an').innerHTML=`<option value="N">${y}</option><option value="P">${as[0].anneeComparaison}</option>`;const c=$('d-an').value=oc||'N';
- const z=()=>({t:0,h:0,q:0,g:0}),T=z(),S={};let manque=false,mq=false;for(const a of as){const v=calc(a);for(const d of ALLD){const x=a.deps?.[d]||{},s=S[d]=S[d]||z();s.h+=v[d]['ca'+c];s.g+=v[d]['g'+c];s.t+=x['t'+c]||0;s.q+=x['q'+c]||0;if(v[d]['ca'+c]&&x['t'+c]==null)manque=true;if(v[d]['ca'+c]&&x['q'+c]==null)mq=true}const u=a['aut'+c];if(u){const s=S.DIV=S.DIV||z();s.t+=u[0];s.h+=u[1];s.g+=u[2];s.q+=u[3]||0}}
+ const z=()=>({t:0,h:0,q:0,g:0}),T=z(),S={};let manque=false,mq=false;for(const a of as){const v=calc(a);for(const d of ALLD){const x=a.deps?.[d]||{},s=S[d]=S[d]||z();s.h+=v[d]['ca'+c];s.g+=v[d]['g'+c];s.t+=x['t'+c]||0;s.q+=x['q'+c]||0;if(v[d]['ca'+c]&&x['t'+c]==null)manque=true;if(v[d]['ca'+c]&&x['q'+c]==null)mq=true}}
  for(const s of Object.values(S))for(const f in T)T[f]+=s[f];
  const li=(n,s,b)=>`<tr${b?' class="sum"':''}><td>${n}</td><td class="n">${manque?'—':eur(s.t)}</td><td class="n">${eur(s.h)}</td><td class="n">${mq?'—':nf0.format(s.q)}</td><td class="n">${T.h?p1(s.h/T.h*100):'—'}</td><td class="n">${eur(s.g)}</td><td class="n">${s.h?nf.format(s.g/s.h*100)+' %':'—'}</td><td class="n">${!mq&&s.q?eur(s.h/s.q):'—'}</td></tr>`;
- $('d-tab').innerHTML='<thead><tr><th>Rayon</th><th>Ventes TTC</th><th>Ventes HT</th><th>Quantité</th><th>Part</th><th>Marge €</th><th>Marge %</th><th>Prix moyen HT</th></tr></thead><tbody>'+ALLD.map(d=>li(NOM[d],S[d])).join('')+(S.DIV?li('Divers et fleurs',S.DIV):'')+li('Total',T,1)+'</tbody>';
- $('d-note').textContent=manque?'Le TTC et les quantités manquent pour cette période : importe les PDF « Résultats par départements » de ces mois.':mq?'Les quantités manquent pour cette période. Les ventes et les marges sont complètes.':S.DIV?'Le total est celui du document Windepa. Les autres pages ne comptent pas « Divers et fleurs ».':''}
+ $('d-tab').innerHTML='<thead><tr><th>Rayon</th><th>Ventes TTC</th><th>Ventes HT</th><th>Quantité</th><th>Part</th><th>Marge €</th><th>Marge %</th><th>Prix moyen HT</th></tr></thead><tbody>'+ALLD.map(d=>li(NOM[d],S[d])).join('')+li('Total',T,1)+'</tbody>';
+ $('d-note').textContent=manque?'Le TTC et les quantités manquent pour cette période : importe les PDF « Résultats par départements » de ces mois.':mq?'Les quantités manquent pour cette période. Les ventes et les marges sont complètes.':'Hygiène compte aussi « Divers » et « Fleurs » de Windepa.'}
 $('d-per').addEventListener('change',renderDetail);$('d-an').addEventListener('change',renderDetail);
 
 // ===== clients (taux de captage Windepa) =====
