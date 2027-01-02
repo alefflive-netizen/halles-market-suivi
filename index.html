@@ -7,8 +7,8 @@ Un seul fichier, publié par GitHub Pages. Règles d'accès aux données : fires
 ÉCRANS (section v-xxx, adresse #xxx, choisis par show() puis dessinés par render())
 - tableau : renderTableau
 - ventes (Chiffres du mois) : charger, lire, garde, calcSaisie, labels
-- import (tous les PDF Windepa) : iLire reconnaît le document -> lireMois/docsMois, lireJournal/docsAchats, lireStock, lireArticles ; enregistre et remplit l'Excel (xRemplir)
-- detail (Détail Windepa) : renderDetail ; achats : renderAchats ; stock : renderStock
+- import (tous les PDF Windepa) : iLire reconnaît le document -> lireMois/docsMois, lireJournal/docsAchats, lireStock, lireArticles, lireClients/docsClients ; enregistre et remplit l'Excel (xRemplir)
+- detail (Détail Windepa) : renderDetail ; achats : renderAchats ; stock : renderStock ; clients : renderClients
 - reel (Marge réelle) : renderReel, mLire, mCalc, reel1, calcReel, mProv, mRes
 - comprendre : renderComprendre (toutes les lignes expliquées, du TTC à la marge réelle ; mêmes calculs que reel)
 - excel (Mon Excel) : xLirePdf, xOuvrir, xEcrire, xVoir, xPrendre, xPdfs
@@ -20,7 +20,7 @@ Un seul fichier, publié par GitHub Pages. Règles d'accès aux données : fires
 DONNÉES (Firestore, écoutées par ecouterDonnees)
 - analyses/{magasin}_{AAAA-MM} : deps[rayon] = caN, caP, mN, mP (N = année, P = année comparée, m = marge en %) ; ttcN, ttcP = total TTC du mois -> A
 - deps[rayon] garde aussi t, q, g + N/P = TTC, quantité, marge exacte en euros (enlevés si le chiffre est changé à la main) ; autN, autP = Divers et fleurs [ttc, ht, marge, quantité] ; clN, clP = clients
-- analyses/{magasin}_achats_{AAAA-MM}, _stock_{date}, _articles_{du}_{au} : champ type -> W. Les listes sont du JSON en texte (Firestore refuse les listes de listes)
+- analyses/{magasin}_achats_{AAAA-MM}, _stock_{date}, _articles_{du}_{au}, _clients_{du}_{au} : champ type -> W. Les listes sont du JSON en texte (Firestore refuse les listes de listes)
 - analyses/{magasin}_reel_{année}_1-12 : type "reel", achats et stocks -> R
 - evaluations/{magasin}_{secteur}_{AAAA-MM} : réponses, commentaires, photos -> E ; photos/{id} : images
 - magasins, acces, demandes : magasins et droits. Navigateur : magasin choisi (localStorage), fichier Excel (IndexedDB)
@@ -289,7 +289,7 @@ button.exp::after{content:"?";position:absolute;right:3px;top:50%;translate:0 -5
   <label id="i-xl" class="hide" style="display:flex;gap:10px;align-items:center;min-height:44px;margin-top:10px"><input type="checkbox" id="i-xlo" checked><span>Remplir aussi mon Excel (ferme-le avant)</span></label>
   <p style="margin:14px 0 0"><button class="pri" id="i-ok">Enregistrer</button></p></div>
  <p class="status" id="i-msg" role="status" style="margin:12px 0 0"></p>
- <ul class="docs"><li><b>Résultats par départements</b><small>Un mois complet : ventes TTC et HT, quantités, marges. S'il y a deux PDF pour un mois, dépose les deux ensemble.</small></li><li><b>Journal des achats</b><small>Les factures par fournisseur. Pour début 2026, dépose ensemble celui des Archives et celui de Windepa.</small></li><li><b>État de stock</b><small>La valeur du stock par rayon et les stocks négatifs.</small></li><li><b>État des achats</b><small>Les articles les plus achetés sur la période.</small></li></ul>
+ <ul class="docs"><li><b>Résultats par départements</b><small>Un mois complet : ventes TTC et HT, quantités, marges. S'il y a deux PDF pour un mois, dépose les deux ensemble.</small></li><li><b>Journal des achats</b><small>Les factures par fournisseur. Pour début 2026, dépose ensemble celui des Archives et celui de Windepa.</small></li><li><b>État de stock</b><small>La valeur du stock par rayon et les stocks négatifs.</small></li><li><b>État des achats</b><small>Les articles les plus achetés sur la période.</small></li><li><b>Taux de captage par département</b><small>Le nombre de clients et le panier moyen. Pour 2026, dépose ensemble celui des Archives et celui de Windepa.</small></li></ul>
 </section>
 
 <!-- DETAIL WINDEPA -->
@@ -298,6 +298,12 @@ button.exp::after{content:"?";position:absolute;right:3px;top:50%;translate:0 -5
  <p class="lead">Toutes les colonnes du document Windepa, rayon par rayon.</p>
  <div class="card scroll"><table id="d-tab"></table></div>
  <p class="mute" id="d-note" style="margin:12px 0 0"></p>
+</section>
+
+<!-- CLIENTS -->
+<section id="v-clients" class="hide">
+ <div class="tete"><h2>Clients</h2><div class="pas"><select id="l-per" aria-label="Période"></select></div></div>
+ <div id="l-corps"></div>
 </section>
 
 <!-- ACHATS -->
@@ -468,8 +474,8 @@ function score(s,rep){const L=CL[s];let t=0,n=0;for(const i of L){const r=rep?.[
 const fsc=v=>v==null?'—':nf.format(v)+' %';
 
 // ===== navigation =====
-const GR={tableau:['tableau'],ventes:['ventes','import','detail','excel'],achats:['achats','stock','reel','comprendre'],evaluations:['evaluations'],rapports:['rapports','historique']},NV={ventes:'Chiffres du mois',detail:'Détail Windepa',import:'Importer',achats:'Fournisseurs',stock:'Stock',reel:'Marge réelle',comprendre:'Comprendre',excel:'Mon Excel',rapports:'Rapports',historique:'Historique'};
-const VUES=['tableau','evaluations','ventes','detail','import','achats','stock','reel','comprendre','historique','rapports','excel','acces'];
+const GR={tableau:['tableau'],ventes:['ventes','import','detail','clients','excel'],achats:['achats','stock','reel','comprendre'],evaluations:['evaluations'],rapports:['rapports','historique']},NV={ventes:'Chiffres du mois',detail:'Détail Windepa',clients:'Clients',import:'Importer',achats:'Fournisseurs',stock:'Stock',reel:'Marge réelle',comprendre:'Comprendre',excel:'Mon Excel',rapports:'Rapports',historique:'Historique'};
+const VUES=['tableau','evaluations','ventes','detail','clients','import','achats','stock','reel','comprendre','historique','rapports','excel','acces'];
 function show(){let h=(location.hash||'#tableau').slice(1);vue=VUES.includes(h)&&(h!=='acces'||owner)?h:'tableau';
  const att=signed&&!owner&&lock===null,load=!signed||(!owner&&lock===undefined);$('v-login').classList.toggle('hide',signed!==false);$('who').classList.toggle('hide',!signed);$('v-attente').classList.toggle('hide',!att);$('nav').classList.toggle('hide',att||!signed);$('mag').parentElement.classList.toggle('hide',att||!signed);
  for(const v of VUES)$('v-'+v).classList.toggle('hide',att||load||v!==vue);
@@ -496,6 +502,7 @@ function render(){
  if(vue==='reel')renderReel();
  if(vue==='comprendre')renderComprendre();
  if(vue==='detail')renderDetail();
+ if(vue==='clients')renderClients();
  if(vue==='achats')renderAchats();
  if(vue==='stock')renderStock();
  if(vue==='historique')renderHist();
@@ -851,6 +858,13 @@ function lireStock(L,nom){let date='',dep='',tot=null,n=0,nn=0,nv=0;const D={},G
 function lireArticles(L,nom){let per=null,tot=null;const G=[];for(const l of L){per=per||l.match(/Période (\d\d\/\d\d\/\d{4})-(\d\d\/\d\d\/\d{4})/);const c=l.split('\t');if(/^Les totaux/.test(l))tot=num(c[1]);else if(c.length>=7&&/^\d+$/.test(c[0])&&/^\d+$/.test(c[1]))G.push([c.slice(2,-5).join(' ')||'Article '+c[1],num(c.at(-5)),num(c.at(-4))])}
  const t=G.reduce((a,x)=>a+x[2],0);if(!per||tot==null||Math.abs(t-tot)>1)throw Error(`Le total de « ${nom} » ne correspond pas à la somme des articles.`);
  return{id:`${mag}_articles_${iso(per[1])}_${iso(per[2])}`,d:{type:'articles',magasin:mag,du:iso(per[1]),au:iso(per[2]),tot,n:G.length,l:JSON.stringify(G.sort((a,b)=>b[2]-a[2]).slice(0,60))}}}
+// taux de captage : clients et ventes TTC de chaque département
+function lireClients(L,nom){let per=null;const D={},N=new Set();for(const l of L){const t=l.replace(/\t/g,' ');per=per||t.match(/Période du (\d\d\/\d\d\/\d{4}) au (\d\d\/\d\d\/\d{4})/);
+  const m=t.match(/^\d+ (\D+?) (\d+) ((?:\d{1,3} )*\d+\.\d\d) [\d.]+ ?% (\d+\.\d\d) (\d+) [\d.]+ ?%$/);if(!m)continue;const c=+m[2],ca=num(m[3]);N.add(+m[5]);if(Math.abs((c?ca/c:0)-m[4])>.011)throw Error(`« ${nom} » : la ligne ${m[1]} n'est pas lisible.`);if(c)D[ALIAS[m[1]]||m[1]]=[c,ca]}
+ if(!per||N.size!==1||!Object.keys(D).length)throw Error(`« ${nom} » : je ne trouve pas le nombre de clients.`);return{du:iso(per[1]),au:iso(per[2]),cl:[...N][0],D}}
+// même période dans les Archives et dans Windepa : on additionne (le même PDF déposé deux fois compte une fois)
+function docsClients(C){const X={},vus=new Set();for(const c of C){const s=JSON.stringify(c);if(vus.has(s))continue;vus.add(s);const id=`${mag}_clients_${c.du}_${c.au}`,d=X[id]=X[id]||{type:'clients',magasin:mag,du:c.du,au:c.au,cl:0,ttc:0,dep:{},nb:0};d.nb++;d.cl+=c.cl;for(const [k,[n,v]] of Object.entries(c.D)){const q=d.dep[k]=d.dep[k]||[0,0];q[0]+=n;q[1]=ct(q[1]+v);d.ttc=ct(d.ttc+v)}}
+ return Object.entries(X).map(([id,d])=>({id,d}))}
 // un mois de résultats va dans son année, et dans l'année suivante comme point de comparaison
 function docsMois(P){const X={},ks=Object.keys(P).sort(),g=(y,m)=>{const k=ym(y,m),id=mag+'_'+k;return X[k]||(X[k]={id,d:A[id]?JSON.parse(JSON.stringify(A[id])):{magasin:mag,annee:y,mois:m,anneeComparaison:y-1,deps:{}}})};
  const met=(d,c,p)=>{let ttc=0;const V=(n,i,D)=>{const [t,h,mg]=D[i],q=n.reduce((a,x)=>a+(p.Q[x]||0),0);return[t,h,mg,q]};
@@ -861,15 +875,15 @@ function docsMois(P){const X={},ks=Object.keys(P).sort(),g=(y,m)=>{const k=ym(y,
   for(const k of ALLD)d.deps[k]={caN:0,caP:0,mN:0,mP:0,...d.deps[k]}}
  return Object.values(X)}
 async function iLire(fs){if(!fs.length)return;const m0=mag;iD=[];iP={};$('i-res').classList.add('hide');msg('i-msg','');if(!window.pdfjsLib)return msg('i-lit','Le lecteur de PDF ne s\'est pas chargé. Recharge la page.');
- const pb=[],res=[],J=[],D=[];$('i-pdf').disabled=true;
+ const pb=[],res=[],J=[],D=[],C=[];$('i-pdf').disabled=true;
  try{for(const f of fs){msg('i-lit',`Lecture de « ${f.name} »…`);try{const t=(await lignesPdf(f,' ',1)).slice(0,6).join(' '),L=()=>lignesPdf(f,'\t',1e9,(p,n)=>msg('i-lit',`Lecture de « ${f.name} » : page ${p} sur ${n}`));
-   if(/sultats par D/i.test(t))res.push(f);else if(/Journal des Achats/i.test(t))J.push(lireJournal(await L(),f.name));else if(/Etat de stock/i.test(t))D.push(lireStock(await L(),f.name));else if(/Etat des Achats/i.test(t))D.push(lireArticles(await L(),f.name));else throw Error(`Je ne reconnais pas « ${f.name} ».`)}catch(e){pb.push(e?.message||String(e))}}
+   if(/sultats par D/i.test(t))res.push(f);else if(/Journal des Achats/i.test(t))J.push(lireJournal(await L(),f.name));else if(/Etat de stock/i.test(t))D.push(lireStock(await L(),f.name));else if(/Etat des Achats/i.test(t))D.push(lireArticles(await L(),f.name));else if(/Taux de Captage/i.test(t))C.push(lireClients(await L(),f.name));else throw Error(`Je ne reconnais pas « ${f.name} ».`)}catch(e){pb.push(e?.message||String(e))}}
   if(res.length){const q=await lireMois(res);iP=q.P;pb.push(...q.pb)}
   if(mag!==m0)return msg('i-lit','Tu as changé de magasin : dépose à nouveau tes PDF.');
-  iD=[...docsMois(iP),...(J.length?docsAchats(J):[]),...D];iD.m=mag;
+  iD=[...docsMois(iP),...(J.length?docsAchats(J):[]),...docsClients(C),...D];iD.m=mag;
   const T=Object.keys(iP).sort().map(k=>{const p=iP[k],h=p.T.reduce((t,x)=>t+x[1],0),id=mag+'_'+k,sv=A[mag+'_'+ym(p.y+1,p.m)],o=A[id]?tot(calc(A[id]),ALLD).caN+(A[id].autN?.[1]||0):sv&&+sv.anneeComparaison===p.y?tot(calc(sv),ALLD).caP+(sv.autP?.[1]||0):0;return['Résultats',lib(k)+(p.nb>1?` (${p.nb} PDF additionnés)`:''),h,o]});
-  for(const {id,d} of iD){const o=W[id];if(d.type==='achats')T.push(['Achats',lib(ym(d.annee,d.mois))+(d.part?' (pas complet)':''),d.ht,o?.ht||0]);if(d.type==='stock')T.push(['Stock',dfr(d.date),d.tot,o?.tot||0]);if(d.type==='articles')T.push(['Articles achetés',`${dfr(d.du)} au ${dfr(d.au)}`,d.tot,o?.tot||0])}
-  $('i-res').classList.toggle('hide',!T.length);$('i-tab').innerHTML='<thead><tr><th>Document</th><th style="text-align:start">Période</th><th>Dans le PDF, HT</th><th>Déjà sur le site</th></tr></thead><tbody>'+T.map(([a,b,v,o])=>`<tr><td>${a}</td><td style="text-align:start">${b}</td><td class="n">${eur(v)}</td><td class="n ${o&&v<o*.97?'down':'mute'}">${o?eur(o):'rien'}${o&&v<o*.97?'<small style="display:block">le nouveau est plus petit</small>':''}</td></tr>`).join('')+'</tbody>';
+  for(const {id,d} of iD){const o=W[id];if(d.type==='achats')T.push(['Achats',lib(ym(d.annee,d.mois))+(d.part?' (pas complet)':''),d.ht,o?.ht||0]);if(d.type==='stock')T.push(['Stock',dfr(d.date),d.tot,o?.tot||0]);if(d.type==='articles')T.push(['Articles achetés',`${dfr(d.du)} au ${dfr(d.au)}`,d.tot,o?.tot||0]);if(d.type==='clients')T.push(['Clients'+(d.nb>1?` (${d.nb} PDF additionnés)`:''),`${dfr(d.du)} au ${dfr(d.au)}`,d.ttc,o?.ttc||0,1])}
+  $('i-res').classList.toggle('hide',!T.length);$('i-tab').innerHTML='<thead><tr><th>Document</th><th style="text-align:start">Période</th><th>Dans le PDF, HT</th><th>Déjà sur le site</th></tr></thead><tbody>'+T.map(([a,b,v,o,c])=>`<tr><td>${a}</td><td style="text-align:start">${b}</td><td class="n">${eur(v)}${c?'<small style="display:block">TTC</small>':''}</td><td class="n ${o&&v<o*.97?'down':'mute'}">${o?eur(o):'rien'}${o&&v<o*.97?'<small style="display:block">le nouveau est plus petit</small>':''}</td></tr>`).join('')+'</tbody>';
   $('i-xl').classList.toggle('hide',!Object.keys(iP).length||!(xH||xF));
   msg('i-lit',(T.length?`${T.length} élément${T.length>1?'s':''} lu${T.length>1?'s':''}, totaux contrôlés avec Windepa.`:'')+(pb.length?' ⚠️ '+pb.join(' '):''))}
  catch(e){msg('i-lit','⚠️ '+(e?.message||e))}finally{$('i-pdf').disabled=false;$('i-pdf').value=''}}
@@ -890,6 +904,21 @@ function renderDetail(){const L=moisListe().filter(k=>ana(k)),ys=[...new Set(L.m
  $('d-tab').innerHTML='<thead><tr><th>Rayon</th><th>Ventes TTC</th><th>Ventes HT</th><th>Quantité</th><th>Part</th><th>Marge €</th><th>Marge %</th><th>Prix moyen HT</th></tr></thead><tbody>'+ALLD.map(d=>li(NOM[d],S[d])).join('')+(S.DIV?li('Divers et fleurs',S.DIV):'')+li('Total',T,1)+'</tbody>';
  $('d-note').textContent=manque?'Le TTC et les quantités manquent pour cette période : importe les PDF « Résultats par départements » de ces mois.':S.DIV?'Le total est celui du document Windepa. Les autres pages ne comptent pas « Divers et fleurs ».':''}
 $('d-per').addEventListener('change',renderDetail);$('d-an').addEventListener('change',renderDetail);
+
+// ===== clients (taux de captage Windepa) =====
+function renderClients(){const L=typ('clients').sort((a,b)=>b.au.localeCompare(a.au)||a.du.localeCompare(b.du)),o=$('l-per').value,cle=d=>d.du+'_'+d.au;$('l-per').classList.toggle('hide',!L.length);if(!L.length){$('l-corps').innerHTML=vide('Pas encore de nombre de clients.');return}
+ const an=d=>d.du.endsWith('-01-01')&&d.au===d.du.slice(0,4)+'-12-31',per=d=>an(d)?'Année '+d.du.slice(0,4):`${dfr(d.du)} au ${dfr(d.au)}`;
+ $('l-per').innerHTML=L.map(d=>`<option value="${cle(d)}">${per(d)}</option>`).join('');const d=L.find(x=>cle(x)===o)||L[0],Y=+d.du.slice(0,4),av=L.find(x=>x.du===(Y-1)+d.du.slice(4)&&x.au===(+d.au.slice(0,4)-1)+d.au.slice(4));$('l-per').value=cle(d);
+ const pan=x=>x.ttc/x.cl,ray=x=>Object.values(x.dep).reduce((t,v)=>t+v[0],0)/x.cl,nom=k=>(NOM[k]||k[0]+k.slice(1).toLowerCase()).split(' (')[0],pct=(x,k)=>(x.dep[k]?.[0]||0)/x.cl*100,dep=(x,k)=>x.dep[k]?x.dep[k][1]/x.dep[k][0]:0,ec=(v,t)=>`<td class="n ${cls(v)}">${t}</td>`,nA=an(d)?Y:'Période',nP=an(d)?Y-1:'Avant';
+ // contrôle : le document doit couvrir toutes les ventes de l'année
+ const ms=an(d)?moisListe().filter(k=>k.startsWith(Y+'-')&&ana(k)?.ttcN).map(ana):[],ca=ms.reduce((t,a)=>t+a.ttcN,0),trou=ms.length===12&&d.ttc<ca*.99;
+ const li=(t,a,b,f,e)=>`<tr><td>${t}</td><td class="n"><b>${f(a)}</b></td>${av?`<td class="n mute">${f(b)}</td>${ec(a-b,e)}`:''}</tr>`,A=pan(d),B=av&&pan(av),vc=av&&(d.cl-av.cl)*B,vp=av&&(A-B)*d.cl;
+ const K=Object.keys(d.dep).filter(k=>d.dep[k][1]>=d.ttc*.001).sort((a,b)=>pct(d,b)-pct(d,a));
+ $('l-corps').innerHTML=(trou?`<div class="card" style="margin-bottom:16px"><b>Il manque des clients.</b> Ce document couvre ${eu0(d.ttc)} de ventes TTC, et l'année en compte ${eu0(ca)}. Dépose ensemble le PDF des Archives et celui de Windepa.</div>`:'')+
+ `<div class="card"><p class="mute" style="margin:0">Passages en caisse, ${per(d).toLowerCase()}</p><b class="gros n">${nf0.format(d.cl)}</b>${av&&!trou?`<p style="margin:6px 0 0">Tes ventes TTC ${d.ttc>=av.ttc?'montent':'baissent'} de <b class="n">${eu0(Math.abs(d.ttc-av.ttc))}</b> : <b class="n ${cls(vc)}">${sg0(vc)}</b> par le nombre de clients et <b class="n ${cls(vp)}">${sg0(vp)}</b> par le panier moyen.</p>`:''}
+  <table style="margin-top:14px"><thead><tr><th></th><th>${nA}</th>${av?`<th>${nP}</th><th>Écart</th>`:''}</tr></thead><tbody>${li('Passages en caisse',d.cl,av?.cl,v=>nf0.format(v),trou?'incomplet':av?sp1(evo(d.cl,av.cl))+' %':'')}${li('Panier moyen TTC',A,B,eur,av?sp1(evo(A,B))+' %':'')}${li('Rayons par client',ray(d),av&&ray(av),v=>nf.format(v),av?mo(sg(ray(d)-ray(av))):'')}</tbody></table><p class="mute" style="margin:10px 0 0;font-size:15px">Un passage en caisse est un ticket : un client qui vient deux fois compte deux fois.</p></div>
+ <div class="card bl"><h3>Par rayon</h3><p class="mute" style="margin:0 0 8px">Sur 100 clients, combien achètent dans le rayon, et combien ils y dépensent.</p><div class="scroll"><table><thead><tr><th>Rayon</th><th>Clients sur 100</th>${av?`<th class="xm">${nP}</th><th>Écart</th>`:''}<th>Dépense TTC</th>${av?`<th class="xm">${nP}</th><th class="xm">Écart</th>`:''}</tr></thead><tbody>${K.map(k=>{const p=pct(d,k),q=av?pct(av,k):0,x=dep(d,k),z=av?dep(av,k):0;return`<tr><td>${esc(nom(k))}</td><td class="n"><b>${nf1.format(p)}</b></td>${av?`<td class="n mute xm">${nf1.format(q)}</td>${ec(p-q,sp1(p-q))}`:''}<td class="n">${eur(x)}</td>${av?`<td class="n mute xm">${eur(z)}</td><td class="n xm ${cls(x-z)}">${mo(sg(x-z))} €</td>`:''}</tr>`}).join('')}</tbody></table></div></div>`}
+$('l-per').addEventListener('change',renderClients);
 
 // ===== achats et fournisseurs =====
 let fTout=false,fMot='';
