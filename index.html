@@ -10,8 +10,8 @@ Un seul fichier, publié par GitHub Pages. Règles d'accès aux données : fires
 - ventes (Chiffres du mois) : charger, lire, garde, calcSaisie, labels
 - import (tous les PDF Windepa) : iLire reconnaît le document -> lireMois/docsMois, lireJournal/docsAchats, lireStock, lireArticles, lireClients/docsClients ; enregistre et remplit l'Excel (xRemplir)
 - detail (Détail Windepa) : renderDetail ; achats : renderAchats ; stock : renderStock ; clients : renderClients
-- reel (Marge réelle) : renderReel, mLire, mCalc, reel1, calcReel, mProv, mRes
-- comprendre : renderComprendre (toutes les lignes expliquées, du TTC à la marge réelle ; mêmes calculs que reel)
+- reel (Les deux marges, menu Chiffres ; « marge comptable » avant le 02/01/2027, maintenant « marge comptable ») : renderReel, mLire, mCalc, reel1, calcReel, mProv, deuxMarges ; margesAccueil la met sur l'accueil
+- comprendre : renderComprendre (toutes les lignes expliquées, du TTC à la marge comptable ; mêmes calculs que reel)
 - excel (Mon Excel) : xLirePdf, xOuvrir, xEcrire, xVoir, xPrendre, xPdfs
 - evaluations : renderEvListe, openEval, majScore, renderPhotos, saveEval, evalHTML, resume
 - rapports : anneeAna, anneeMois, tabAn, enClair, rapportHTML, renderRapport ; téléchargement : shell, dl
@@ -36,7 +36,7 @@ LIENS IMPORTANTS
 RÈGLES ET PIÈGES
 - toujours HT dans l'appli (le total TTC sert seulement à comprendre) ; Windepa donne TTC puis HT. L'Excel garde TTC, HT et marge en euros
 - mars 2026 = deux PDF Windepa à choisir ensemble pour les additionner ; journal des achats début 2026 = Archives + Windepa ensemble (un import remplace les mois qu'il contient)
-- marge réelle : année entière et magasin entier seulement
+- marge comptable : année entière et magasin entier seulement
 - total de marge : additionner les euros puis diviser par les ventes, jamais la moyenne des pourcentages
 - sSale et mSale protègent une saisie non enregistrée : les garder
 - sel = le mois choisi, commun à l'accueil, Chiffres, Détail et Rapports (règle : jamais deux mois différents selon la page)
@@ -94,6 +94,9 @@ output{display:flex;align-items:center;min-height:46px;padding:0 14px;border-rad
 @media (max-width:820px){.an{padding:16px 12px;border-radius:24px}.tuiles{grid-template-columns:1fr 1fr;gap:8px}.tuiles div{padding:10px 12px;border-radius:16px}.tuiles b{font-size:18px}
  nav#nav{background:light-dark(rgb(255 255 255/.72),rgb(43 47 53/.72))!important;backdrop-filter:blur(16px) saturate(1.6);-webkit-backdrop-filter:blur(16px) saturate(1.6);border:1px solid light-dark(#fff,rgb(255 255 255/.15))}}
 .cle caption{text-align:start;font-weight:700;font-size:20px;padding:4px 8px 2px}.cle td{padding-block:8px}
+.mm{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0 16px}.mm>div{display:grid;align-content:start;padding:18px 20px;border-radius:22px;background:light-dark(#dfeaf6,#1d2a3a)}.mm .cpta{background:light-dark(#dcf1e4,#183024)}
+.mm span{font-weight:700;font-size:18px}.mm span i{font-style:normal;font-size:14px;font-weight:600;padding:2px 10px;border-radius:99px;background:var(--acc);color:#17191d;white-space:nowrap}.mm b{font-size:clamp(28px,3.4vw,38px);letter-spacing:-.03em;line-height:1.2}.mm em{font-style:normal;font-weight:600}.mm small{font-size:15px;font-weight:600}.mm p{margin:10px 0 0;font-size:15px;color:var(--mute);line-height:1.4}
+.mc th:first-child{font-weight:700;color:var(--ink)}@media (max-width:620px){.mm{grid-template-columns:1fr}.mc{font-size:15px}.mc th,.mc td{padding-left:3px!important;padding-right:3px!important}}
 </style>
 </head>
 <body>
@@ -192,11 +195,12 @@ tr.sum td{font-weight:700;background:var(--card2)}tr.sum td:first-child,#t-ray .
  <div id="t-plein">
   <div class="haut"><div class="etiq" id="t-etiq"></div><div class="cle"><table id="t-cle"></table></div></div>
   <div class="an" id="t-an"></div>
+  <div class="card bl" id="t-mg"></div>
   <ul class="faire" id="t-faire"></ul>
   <div class="duo"><div class="card"><h3>Où se font les ventes</h3><div class="donut" id="t-donut"></div></div>
    <div class="card"><h3>Ventes HT, mois par mois</h3><div id="t-courbe"></div></div></div>
   <div class="card bl"><h3>Par rayon</h3><table id="t-ray"></table></div>
-  <div class="card bl"><h3 id="t-gt">Mois par mois</h3><p class="mute" style="margin:0 0 6px">Marge gagnée ou perdue par rapport à l'année d'avant, en milliers d'euros. Touche un mois pour l'ouvrir.</p><div class="gm" id="t-gm"></div></div>
+  <div class="card bl"><h3 id="t-gt">Mois par mois</h3><p class="mute" style="margin:0 0 6px">Marge Windepa gagnée ou perdue par rapport à l'année d'avant, en milliers d'euros. Touche un mois pour l'ouvrir.</p><div class="gm" id="t-gm"></div></div>
  </div>
 </section>
 
@@ -362,8 +366,8 @@ button.exp::after{content:"?";position:absolute;right:3px;top:50%;translate:0 -5
 
 <!-- MARGE REELLE -->
 <section id="v-reel" class="hide">
- <h2>Marge réelle</h2>
- <p class="lead">La marge de l'année calculée avec tes achats et tes stocks, pour la comparer à celle de Windepa. Tu remplis seulement les achats et les stocks, en HT.</p>
+ <h2>Les deux marges</h2>
+ <p class="lead">La marge Windepa et la marge comptable (ventes moins achats), pour l'année entière. Tu remplis seulement les achats et les stocks, en HT.</p>
  <div class="tete" style="justify-content:flex-start"><div class="pas"><select id="m-an" aria-label="Année"></select></div><p class="mute" id="m-info" style="margin:0;flex:1 1 300px"></p></div>
  <div class="card" id="m-res"></div>
  <div id="m-groupes"></div>
@@ -506,7 +510,7 @@ const fsc=v=>v==null?'—':nf.format(v)+' %';
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('button:not(.lien,.exp,:disabled),.sous a,nav#nav a');if(!b||matchMedia('(prefers-reduced-motion:reduce)').matches)return;const r=b.getBoundingClientRect(),o=document.createElement('i');o.className='onde';o.style.cssText=`--x:${e.clientX-r.left}px;--y:${e.clientY-r.top}px;--d:${Math.max(r.width,r.height)*2.4}px`;b.append(o);setTimeout(()=>o.remove(),600)});
 
 // ===== navigation =====
-const GR={tableau:['tableau'],ventes:['ventes','import','detail','clients','excel'],achats:['achats','stock','reel','comprendre'],evaluations:['evaluations'],rapports:['rapports','historique']},NV={ventes:'Chiffres du mois',detail:'Détail Windepa',clients:'Clients',import:'Importer',achats:'Fournisseurs',stock:'Stock',reel:'Marge réelle',comprendre:'Comprendre',excel:'Mon Excel',rapports:'Rapports',historique:'Historique'};
+const GR={tableau:['tableau'],ventes:['ventes','reel','comprendre','import','detail','clients','excel'],achats:['achats','stock'],evaluations:['evaluations'],rapports:['rapports','historique']},NV={ventes:'Chiffres du mois',detail:'Détail Windepa',clients:'Clients',import:'Importer',achats:'Fournisseurs',stock:'Stock',reel:'Les deux marges',comprendre:'Comprendre',excel:'Mon Excel',rapports:'Rapports',historique:'Historique'};
 const VUES=['tableau','evaluations','ventes','detail','clients','import','achats','stock','reel','comprendre','historique','rapports','excel','acces'];
 function show(){let h=(location.hash||'#tableau').slice(1);vue=VUES.includes(h)&&(h!=='acces'||owner)?h:'tableau';
  const att=signed&&!owner&&lock===null,load=!signed||(!owner&&lock===undefined);$('v-login').classList.toggle('hide',signed!==false);$('who').classList.toggle('hide',!signed);$('v-attente').classList.toggle('hide',!att);$('nav').classList.toggle('hide',att||!signed);$('mag').parentElement.classList.toggle('hide',att||!signed);
@@ -559,7 +563,7 @@ function controle(ms,y,cN,cP){const pb=[];for(const a of ms)for(const [s,an] of 
 // résumé de l'année : seulement les mois enregistrés, comparés aux mêmes mois de l'année d'avant
 function resumeAn(y){const ms=anaMag().filter(a=>+a.annee===+y).sort((a,b)=>a.mois-b.mois);if(!ms.length)return'';const T=ms.map(a=>tot(calc(a),ALLD)),so=f=>T.reduce((t,x)=>t+x[f],0),N=so('caN'),P=so('caP'),gN=so('gN'),gP=so('gP'),tt=c=>ms.every(a=>a['ttc'+c])?ms.reduce((t,a)=>t+a['ttc'+c],0):0,tN=tt('N'),tP=tt('P'),cmp=T.every(x=>x.caP),pv=+y-1,cl=x=>typ('clients').find(d=>d.du===x+'-01-01'&&d.au===x+'-12-31'),c=cl(y),q=cl(pv),m=i=>MOIS[i-1].toLowerCase(),pb=controle(ms,+y,c,q),a=ms[0].mois,b=ms.at(-1).mois;
  const k=(t,v,e,d)=>`<div><span>${t}</span><b class="n">${v}</b><small class="n ${cls(d)}">${e||'&nbsp;'}</small></div>`;
- return`<h3>${ms.length===12?`Toute l'année ${y}`:`Année ${y}`}<small>${a===b?m(a):ms.length===b-a+1?`${m(a)} à ${m(b)}`:ms.length+' mois'}${cmp?`, comparé à ${pv}`:''}</small></h3><div class="tuiles">`+(tN?k('Ventes TTC',eu0(tN),tP?sp1(evo(tN,tP))+' %':'',tN-tP):'')+k('Ventes HT',eu0(N),cmp?sp1(evo(N,P))+' %':'',cmp?N-P:0)+k('Il reste (marge Windepa)',eu0(gN),cmp?sg0(gN-gP):'',cmp?gN-gP:0)+k('Taux de marge',p1(gN/N*100),cmp?sp1(gN/N*100-gP/P*100)+' pt':'',cmp?gN/N-gP/P:0)+(c?k('Passages en caisse',nf0.format(c.cl),q?sp1(evo(c.cl,q.cl))+' %':'',q?c.cl-q.cl:0):'')+'</div>'+(pb.length?`<p class="ctl"><b>⚠️ À vérifier :</b> ${pb.map(esc).join(' ; ')}.</p>`:`<p class="ctl">✓ Contrôlé : dans chaque mois, la somme des rayons est égale au total TTC.</p>`)}
+ return`<h3>${ms.length===12?`Toute l'année ${y}`:`Année ${y}`}<small>${a===b?m(a):ms.length===b-a+1?`${m(a)} à ${m(b)}`:ms.length+' mois'}${cmp?`, comparé à ${pv}`:''}</small></h3><div class="tuiles">`+(tN?k('Ventes TTC',eu0(tN),tP?sp1(evo(tN,tP))+' %':'',tN-tP):'')+k('Ventes HT',eu0(N),cmp?sp1(evo(N,P))+' %':'',cmp?N-P:0)+k('Marge Windepa',eu0(gN),cmp?sg0(gN-gP):'',cmp?gN-gP:0)+k('Taux Windepa',p1(gN/N*100),cmp?sp1(gN/N*100-gP/P*100)+' pt':'',cmp?gN/N-gP/P:0)+(c?k('Passages en caisse',nf0.format(c.cl),q?sp1(evo(c.cl,q.cl))+' %':'',q?c.cl-q.cl:0):'')+'</div>'+(pb.length?`<p class="ctl"><b>⚠️ À vérifier :</b> ${pb.map(esc).join(' ; ')}.</p>`:`<p class="ctl">✓ Contrôlé : dans chaque mois, la somme des rayons est égale au total TTC.</p>`)}
 const deM=m=>(/^[ao]/.test(m)?"d'":'de ')+m;
 const moisP=(k,P)=>MOIS[+k.slice(5)-1].toLowerCase()+' '+P;
 function renderTableau(){
@@ -567,10 +571,10 @@ function renderTableau(){
  const L=moisListe(),ix=L.indexOf(sel);$('t-prev').disabled=!sel||ix>=L.length-1;$('t-next').disabled=ix<1;$('t-mois').classList.toggle('hide',!sel);if(!sel)return;
  const a=ana(sel),c=calc(a),T=tot(c,ALLD),y=sel.slice(0,4),P=a?.anneeComparaison||(+y-1),cmp=a&&T.caP>0;
  $('t-etiq').innerHTML=!a?`<p>Pas encore de chiffres pour ${lib(sel).toLowerCase()}. <a href="#ventes">Les remplir</a></p>`:!cmp?`<p>Il reste, une fois la marchandise payée</p><b>${eu0(T.gN)}</b><p>Pas de chiffres ${P} pour comparer.</p>`:
-  `<p>Marge ${deM(MOIS[+sel.slice(5)-1].toLowerCase())}</p><b class="${T.dr<0?'down':''}">${sg0(T.dr)}</b><p>par rapport à ${moisP(sel,P)}</p>`;
+  `<p>Marge Windepa ${deM(MOIS[+sel.slice(5)-1].toLowerCase())}</p><b class="${T.dr<0?'down':''}">${sg0(T.dr)}</b><p>par rapport à ${moisP(sel,P)}</p>`;
  const l=(t,n,p,d,v)=>`<tr><td>${t}</td><td class="n">${n}</td><td class="n mute xm">${p}</td><td class="n ${cls(v)}">${d}</td></tr>`;
- $('t-an').innerHTML=resumeAn(+y);
- $('t-cle').innerHTML=a?`<caption>Le mois de ${MOIS[+sel.slice(5)-1].toLowerCase()} seul</caption><thead><tr><th></th><th>${y}</th><th class="xm">${P}</th><th>Écart</th></tr></thead><tbody>`+(a.ttcN?l('Ventes TTC',eu0(a.ttcN),a.ttcP?eu0(a.ttcP):'—',a.ttcP?sp1(evo(a.ttcN,a.ttcP))+' %':'—',a.ttcP?a.ttcN-a.ttcP:0):'')+l('Ventes HT',eu0(T.caN),cmp?eu0(T.caP):'—',cmp?sp1(T.eCA)+' %':'—',cmp?T.eCA:0)+l('Marge',p1(T.mN),cmp?p1(T.mP):'—',cmp?sp1(T.mN-T.mP)+' pt':'—',cmp?T.mN-T.mP:0)+l('Il reste<small class="mute" style="display:block;font-weight:400;font-size:14px;line-height:1.2">ventes moins marchandise</small>',eu0(T.gN),cmp?eu0(T.gP):'—',cmp?sg0(T.dr):'—',cmp?T.dr:0)+(a.clN&&a.ttcN?l('Clients',nf0.format(a.clN),a.clP?nf0.format(a.clP):'—',a.clP?sp1(evo(a.clN,a.clP))+' %':'—',a.clP?a.clN-a.clP:0)+l('Panier moyen TTC',eur(a.ttcN/a.clN),a.clP&&a.ttcP?eur(a.ttcP/a.clP):'—',a.clP&&a.ttcP?sg(a.ttcN/a.clN-a.ttcP/a.clP)+' €':'—',a.clP&&a.ttcP?a.ttcN/a.clN-a.ttcP/a.clP:0):'')+'</tbody>':'';
+ $('t-an').innerHTML=resumeAn(+y);$('t-mg').innerHTML=margesAccueil(+y);
+ $('t-cle').innerHTML=a?`<caption>Le mois de ${MOIS[+sel.slice(5)-1].toLowerCase()} seul</caption><thead><tr><th></th><th>${y}</th><th class="xm">${P}</th><th>Écart</th></tr></thead><tbody>`+(a.ttcN?l('Ventes TTC',eu0(a.ttcN),a.ttcP?eu0(a.ttcP):'—',a.ttcP?sp1(evo(a.ttcN,a.ttcP))+' %':'—',a.ttcP?a.ttcN-a.ttcP:0):'')+l('Ventes HT',eu0(T.caN),cmp?eu0(T.caP):'—',cmp?sp1(T.eCA)+' %':'—',cmp?T.eCA:0)+l('Taux Windepa',p1(T.mN),cmp?p1(T.mP):'—',cmp?sp1(T.mN-T.mP)+' pt':'—',cmp?T.mN-T.mP:0)+l('Marge Windepa',eu0(T.gN),cmp?eu0(T.gP):'—',cmp?sg0(T.dr):'—',cmp?T.dr:0)+(a.clN&&a.ttcN?l('Clients',nf0.format(a.clN),a.clP?nf0.format(a.clP):'—',a.clP?sp1(evo(a.clN,a.clP))+' %':'—',a.clP?a.clN-a.clP:0)+l('Panier moyen TTC',eur(a.ttcN/a.clN),a.clP&&a.ttcP?eur(a.ttcP/a.clP):'—',a.clP&&a.ttcP?sg(a.ttcN/a.clN-a.ttcP/a.clP)+' €':'—',a.clP&&a.ttcP?a.ttcN/a.clN-a.ttcP/a.clP:0):'')+'</tbody>':'';
  if(a){let o=25;const S=SECS.map((s,i)=>({nom:s.nom,t:tot(c,s.d),i:i+1}));$('t-donut').innerHTML=`<svg viewBox="0 0 42 42" role="img" aria-label="${S.map(x=>x.nom+' '+p1(x.t.caN/T.caN*100)).join(', ')}">${S.map(x=>{const v=T.caN?x.t.caN/T.caN*100:0,q=`<circle cx="21" cy="21" r="15.915" fill="none" stroke="var(--c${x.i})" stroke-width="7" stroke-dasharray="${Math.max(0,v-1)} ${101-v}" stroke-dashoffset="${o}"><title>${x.nom} : ${p1(v)}</title></circle>`;o-=v;return q}).join('')}</svg><ul>${S.map(x=>`<li><i style="background:var(--c${x.i})"></i><b>${x.nom}</b><small class="n">${T.caN?p1(x.t.caN/T.caN*100):'—'}, soit ${eu0(x.t.caN)}</small></li>`).join('')}</ul>`}else $('t-donut').innerHTML='<p class="mute" style="margin:0">Pas de chiffres ce mois-ci.</p>';
  courbe($('t-courbe'),y,P,f=>MOIS.map((_,i)=>{const x=ana(ym(y,i+1));return x&&tot(calc(x),ALLD)[f]||null}));
  const F=[],d=new Date(),dk=d.getMonth()?ym(d.getFullYear(),d.getMonth()):ym(d.getFullYear()-1,12);
@@ -579,7 +583,7 @@ function renderTableau(){
  $('t-faire').classList.toggle('hide',!F.length);$('t-faire').innerHTML=F.map(([t,b])=>`<li><span>${t}</span>${b}</li>`).join('');
  const max=Math.max(1,...ALLD.map(k=>Math.abs(c[k].dr)),...SECS.map(s=>Math.abs(tot(c,s.d).dr)));
  const lg=(n,x,s)=>{const w=Math.abs(x.dr)/max*50;return`<tr${s?' class="s"':''}><td>${n}</td><td class="n">${a?eu0(x.caN):'—'}</td><td class="n xm ${Math.abs(x.eCA)<.05?'':cls(x.eCA)}">${x.caP?sp1(x.eCA)+' %':'—'}</td><td class="n xm">${a?p1(x.mN):'—'}</td><td class="n ${x.caP?cls(x.dr):''}">${x.caP?sg0(x.dr):'—'}</td><td class="xm" style="width:140px"><span class="div">${x.caP?`<i style="${x.dr>=0?'left:50%':'right:50%'};width:${w}%;background:var(--${x.dr>=0?'up':'down'})"></i>`:''}</span></td></tr>`};
- $('t-ray').innerHTML=`<thead><tr><th>Rayon</th><th>Ventes HT</th><th class="xm">Écart ventes</th><th class="xm">Marge</th><th>Écart de marge</th><th class="xm"></th></tr></thead><tbody>`+SECS.map(s=>{const e=evOf(sel,s.k);return lg(s.nom+(e?` <button class="lien note" data-open="${s.k}">note ${nf0.format(score(s.k,e.rep)??0)} %</button>`:''),tot(c,s.d),1)+s.d.map(k=>lg(NOM[k].split(' (')[0],c[k])).join('')}).join('')+'</tbody>';
+ $('t-ray').innerHTML=`<thead><tr><th>Rayon</th><th>Ventes HT</th><th class="xm">Écart ventes</th><th class="xm">Marge</th><th>Écart marge Windepa</th><th class="xm"></th></tr></thead><tbody>`+SECS.map(s=>{const e=evOf(sel,s.k);return lg(s.nom+(e?` <button class="lien note" data-open="${s.k}">note ${nf0.format(score(s.k,e.rep)??0)} %</button>`:''),tot(c,s.d),1)+s.d.map(k=>lg(NOM[k].split(' (')[0],c[k])).join('')}).join('')+'</tbody>';
  // mois par mois : écart de marge, barres au-dessus / en dessous de zéro
  const V=MOIS.map((_,i)=>{const x=ana(ym(y,i+1)),t=x&&tot(calc(x),ALLD);return t&&t.caP?t.dr:null}),hi=Math.max(0,...V),lo=Math.min(0,...V),h=112/((hi-lo)||1),y0=19+hi*h;
  $('t-gt').textContent=`${y}, mois par mois`;
@@ -668,7 +672,7 @@ function evalHTML(){const s=cur.secteur,L=CL[s],sc=score(s,cur.rep),y=cur.annee;
   return`<tr><td>${NOM[d]}</td><td>${eur(v.caN)}</td><td>${eur(v.caP)}</td><td style="color:${evo(v.caN,v.caP)>=0?'#15803d':'#dc2626'}">${pct(evo(v.caN,v.caP))}</td><td>${nf.format(v.mN)} %</td><td>${nf.format(v.mP)} %</td><td style="color:${gN-gP>=0?'#15803d':'#dc2626'}">${sg(gN-gP)} €</td></tr>`}).join('');
  return`<h1 style="margin:0;color:#b91c1c">${esc(SEC[s].nom)} — ${MOIS[cur.mois-1]} ${y}</h1><p>HALLES MARKET ${esc(mags.find(m=>m.id===mag)?.nom||'')} · Évaluation du responsable de rayon · Note : <b>${fsc(sc)}</b></p>`+
  cats.map(c=>`<h3 style="margin:18px 0 6px">${esc(c)}</h3><table>${L.filter(i=>i.c===c).map(i=>{const r=cur.rep[i.o];return`<tr><td style="width:60%">${i.o}. ${esc(i.t)}${cur.com[i.o]?`<br><i style="color:#555">${esc(cur.com[i.o])}</i>`:''}</td><td style="color:${col[r]||'#777'};font-weight:bold">${r?REP[r]:'—'}</td></tr>`}).join('')}</table>`).join('')+
- `<h3 style="margin:18px 0 6px">Chiffre d'affaires et marges</h3><table><tr><th>Rayon</th><th>CA HT ${y}</th><th>CA HT ${y-1}</th><th>Évol.</th><th>Marge ${y}</th><th>Marge ${y-1}</th><th>Écart de marge</th></tr>${vt}</table>`}
+ `<h3 style="margin:18px 0 6px">Chiffre d'affaires et marges</h3><table><tr><th>Rayon</th><th>CA HT ${y}</th><th>CA HT ${y-1}</th><th>Évol.</th><th>Marge ${y}</th><th>Marge ${y-1}</th><th>Écart marge Windepa</th></tr>${vt}</table>`}
 const shell=(t,b)=>`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(t)}</title><style>body{font:14px/1.5 Arial,sans-serif;color:#111;background:#fff;max-width:1000px;margin:24px auto;padding:0 20px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #ddd;padding:7px;text-align:right}th:first-child,td:first-child{text-align:left}th{color:#555;font-weight:normal}.sum td{font-weight:bold;background:#f3f4f6}.up{color:#15803d}.down{color:#dc2626}h2{margin:0}</style></head><body>${b}</body></html>`;
 function dl(name,html,box){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download=name.replace(/[^\p{L}\d .-]/gu,'')+'.html';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);msg(box,'Rapport téléchargé. Ouvre-le puis « Imprimer » → « Enregistrer en PDF ».')}
 $('e-dl').addEventListener('click',()=>dl(`Evaluation ${SEC[cur.secteur].nom} ${MOIS[cur.mois-1]} ${cur.annee}`,shell('Évaluation',evalHTML()),'e-msg'));
@@ -683,7 +687,7 @@ $('e-copy').addEventListener('click',async()=>{try{await navigator.clipboard.wri
 // ===== CA et marges =====
 $('s-mois').innerHTML=MOIS.map((m,i)=>`<option value="${i+1}">${m}</option>`).join('');
 {const d=new Date();$('s-mois').value=d.getMonth()||12;$('s-annee').value=d.getMonth()?d.getFullYear():d.getFullYear()-1;$('s-anneeP').value=+$('s-annee').value-1}
-$('s-groupes').innerHTML=SECS.map((g,gi)=>`<div class="card groupe"><h3>${g.nom}<small id="g${gi}"></small></h3><div class="dep th"><span></span><span class="lN"></span><span class="mN"></span><span class="lP"></span><span class="mP"></span><span>Il reste</span></div>${g.d.map(k=>`
+$('s-groupes').innerHTML=SECS.map((g,gi)=>`<div class="card groupe"><h3>${g.nom}<small id="g${gi}"></small></h3><div class="dep th"><span></span><span class="lN"></span><span class="mN"></span><span class="lP"></span><span class="mP"></span><span>Marge Windepa</span></div>${g.d.map(k=>`
  <div class="dep"><h4>${NOM[k]}</h4>${[['caN','lN'],['mN','mN'],['caP','lP'],['mP','mP']].map(([f,l])=>`<label><span class="${l}"></span><input id="${k}-${f}" inputmode="decimal"></label>`).join('')}<div class="res n" id="${k}-res"></div></div>`).join('')}</div>`).join('');
 function labels(){const n=$('s-annee').value,p=$('s-anneeP').value;
  document.querySelectorAll('.lN').forEach(e=>e.textContent=`Ventes HT ${n}`);document.querySelectorAll('.lP').forEach(e=>e.textContent=`Ventes HT ${p}`);
@@ -696,7 +700,7 @@ function lire(){const old=A[mag+'_'+ym($('s-annee').value,$('s-mois').value)];co
 function calcSaisie(){const a=lire(),c=calc(a);{const t=tot(c,ALLD);$('s-htN').textContent=t.caN?eur(t.caN):'—';$('s-htP').textContent=t.caP?eur(t.caP):'—'}$('s-an').innerHTML=resumeAn(a.annee);
  for(const k of ALLD){const x=c[k];$(k+'-res').innerHTML=x.vide?'':`<button type="button" class="exp" data-exp="${k}" aria-label="Expliquer : ${NOM[k]}">${eu0(x.gN)}<small class="${cls(x.dr)}">${x.caP&&x.caN?sg0(x.dr)+' vs '+a.anneeComparaison:''}</small></button>`}
  SECS.forEach((g,i)=>{const t=tot(c,g.d);$('g'+i).className=cls(t.dr);$('g'+i).innerHTML=t.caN&&t.caP?`<button type="button" class="exp" data-exp="g${i}" aria-label="Expliquer : ${g.nom}">${sg0(t.dr)} vs ${a.anneeComparaison}</button>`:''});
- const T=tot(c,ALLD);$('s-tot').innerHTML=T.caN||T.caP?`Ventes <b class="n">${eu0(T.caN)}</b> &nbsp; Il reste <b class="n">${eu0(T.gN)}</b>${T.caP?` &nbsp; soit <b class="n ${cls(T.dr)}">${sg0(T.dr)}</b>`:''}`:'Aucun chiffre pour ce mois.'}
+ const T=tot(c,ALLD);$('s-tot').innerHTML=T.caN||T.caP?`Ventes <b class="n">${eu0(T.caN)}</b> &nbsp; Marge Windepa <b class="n">${eu0(T.gN)}</b>${T.caP?` &nbsp; soit <b class="n ${cls(T.dr)}">${sg0(T.dr)}</b>`:''}`:'Aucun chiffre pour ce mois.'}
 // bulle d'explication d'un rayon (ou d'un secteur, g0 à g2), avec les chiffres affichés à l'écran
 function bulleTexte(id){const a=lire(),c=calc(a),g=/^g\d$/.test(id)&&SECS[id[1]],x=g?tot(c,g.d):c[id],y=a.annee,P=a.anneeComparaison,nom=g?g.nom:NOM[id].split(' (')[0],m=MOIS[a.mois-1].toLowerCase();
  let h=`<h4>${nom}, ${m} ${y}</h4><dl><dt>Ventes HT</dt><dd class="n">${eu0(x.caN)}</dd><dt>Prix d'achat de la marchandise</dt><dd class="n">− ${eu0(x.caN-x.gN)}</dd><dt class="t">Il reste au magasin</dt><dd class="n t">${eu0(x.gN)}</dd></dl>`;
@@ -793,7 +797,7 @@ async function xRemplir(){const ks=Object.keys(xP).sort();if(!ks.length)return;i
   else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=xF.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);xF=new File([blob],xF.name);await xVoir();msg('x-msg',`✓ ${mois} : c'est rempli. Le nouveau fichier est dans tes Téléchargements.`)}
  }catch(e){xErr('x-msg',e)}finally{b.disabled=false}}
 
-// ===== marge réelle =====
+// ===== marge comptable =====
 const CH=[['di','Stock de début'],['ac','Achats'],['df','Stock de fin']];
 let mKey='',mSale=false;const mDraft={};
 const MK=['TOTAL'];
@@ -814,9 +818,17 @@ function renderReel(){const ys=[...new Set(anaMag().map(a=>+a.annee))].sort((a,b
 const mCalc=(l,y,au)=>{const {b,ms}=mBase(y,1,au),k='TOTAL';return{b:b[k],ms,n:reel1(l?.[k]?.N,b[k].caN,b[k].gN),p:reel1(l?.[k]?.P,b[k].caP,b[k].gP)}};
 // tant que l'année n'est pas complète : dernier calcul enregistré depuis janvier, sur moins de 12 mois
 function mProv(y){return Object.values(R).filter(d=>d.magasin===mag&&+d.annee===y&&+d.du===1&&+d.au<12).sort((a,b)=>b.au-a.au).map(d=>({d,x:mCalc(d.l,y,+d.au)})).find(({d,x})=>x.n&&x.ms.length===+d.au)}
-function mRes(y,x,note,titre){const P=y-1,{n,p}=x,mot=v=>v>0?'monté':v<0?'baissé':'resté stable',dg=p?n.g-p.g:0,dc=p?n.ca-p.ca:0;
- const verdict=p?`<p style="font-size:18px;margin:0 0 6px">Ta marge réelle a <b class="${cls(dg)}">${mot(dg)}${dg?` de ${eur(Math.abs(dg))}`:''}</b> par rapport à ${P}.</p><p class="mute" style="margin:0 0 14px">Ton CA a ${mot(dc)}${dc?` de ${eur(Math.abs(dc))} (${pct(evo(n.ca,p.ca))})`:''}. Taux réel : ${nf.format(n.t)} % contre ${nf.format(p.t)} % en ${P}.</p>`:`<p class="mute" style="margin:0 0 14px">Remplis aussi ${P} pour savoir si ta marge réelle a monté ou baissé.</p>`;
- return`<h3>${titre}</h3>${verdict}<p style="margin:0 0 10px"><a href="#comprendre">Comprendre ces chiffres, ligne par ligne</a></p><div class="scroll"><table><tr><th></th><th>Marge réelle ${y}</th><th>Taux de marque réel</th><th>Taux Windepa</th><th>Écart (démarque possible)</th><th>Marge réelle ${P}</th><th>Évolution</th></tr><tr><td>Magasin entier</td><td class="n">${eur(n.g)}</td><td class="n">${nf.format(n.t)} %</td><td class="n">${nf.format(n.tw)} %</td><td class="n ${cls(n.ec)}">${sg(n.ec)} €</td><td class="n">${p?eur(p.g):'—'}</td><td class="n ${p?cls(dg):''}">${p?sg(dg)+' €':'—'}</td></tr></table></div><p class="mute" style="font-size:13px;margin:10px 0 0">Un écart négatif peut venir de la casse, du vol, des périmés, d'un prix d'achat mal saisi ou d'un stock mal compté.</p>${note?`<p style="margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--card2)"><b>Remarque :</b> ${esc(note)}</p>`:''}`}
+// les deux marges côte à côte : celle de Windepa et celle du comptable (ventes moins achats, avec le stock). Sert à l'accueil et à la page « Les deux marges »
+function deuxMarges(y,x,l,titre,lien){const P=y-1,{n,p}=x,N=l.TOTAL.N,Q=l.TOTAL.P,pro=/provisoire/i.test(l.note||'')||/provisoire/i.test(titre),vs=(a,b)=>p?`<small class="n ${cls(a-b)}">${sg0(a-b)} par rapport à ${P}</small>`:'';
+ const c=(t,v,w,e,b)=>`<tr${b?' class="sum"':''}><td>${t}</td><td class="n">${v}</td><td class="n xm">${w}</td><td class="n">${e}</td></tr>`,sv=v=>(v<0?'':'+ ')+eu0(v),dS=N.df-N.di,dQ=p?Q.df-Q.di:0;
+ return`<h3>${titre}</h3><div class="mm"><div><span>Marge Windepa</span><b class="n">${eu0(n.gw)}</b><em class="n">${nf.format(n.tw)} % des ventes HT</em>${vs(n.gw,p?.gw)}<p>Le logiciel prend chaque produit vendu : prix de vente moins prix d'achat enregistré.</p></div>
+ <div class="cpta"><span>Marge comptable${pro?' <i>provisoire</i>':''}</span><b class="n">${eu0(n.g)}</b><em class="n">${nf.format(n.t)} % des ventes HT</em>${vs(n.g,p?.g)}<p>Le comptable prend toutes les ventes moins tous les achats, et il tient compte du stock.</p></div></div>
+ <table class="mc"><thead><tr><th>Calcul de la marge comptable, HT</th><th>${y}</th><th class="xm">${P}</th><th>Différence</th></tr></thead><tbody>${c('Ventes',eu0(n.ca),p?eu0(p.ca):'—',p?sg0(n.ca-p.ca):'—')}${c('− Achats','− '+eu0(N.ac),p?'− '+eu0(Q.ac):'—',p?sg0(N.ac-Q.ac):'—')}${c('Stock en plus ou en moins à la fin',sv(dS),p?sv(dQ):'—',p?sg0(dS-dQ):'—')}${c('= Marge comptable',eu0(n.g),p?eu0(p.g):'—',p?`<span class="${cls(n.g-p.g)}">${sg0(n.g-p.g)}</span>`:'—',1)}</tbody></table>
+ <p style="margin:14px 0 0">La marge comptable fait <b class="n">${eu0(Math.abs(n.ec))} de ${n.ec<0?'moins':'plus'}</b> que celle de Windepa${p?` (${eu0(Math.abs(p.ec))} de ${p.ec<0?'moins':'plus'} en ${P})`:''}. ${n.ec<0?'Cela peut venir de la casse, des périmés, du vol, d\'un prix d\'achat mal saisi ou d\'un stock mal compté.':''}</p>${l.note?`<p class="ctl"><b>Remarque :</b> ${esc(l.note)}</p>`:''}${lien}`}
+const lienC='<p style="margin:12px 0 0"><a href="#comprendre">Comprendre ces chiffres, ligne par ligne</a></p>';
+// l'année entière si elle est remplie, sinon le dernier calcul provisoire
+function margesAccueil(y){const l=R[`${mag}_reel_${y}_1-12`]?.l,x=l&&mCalc(l,y,12),v=!(x?.n&&x.ms.length===12)&&mProv(y);if(x?.n&&x.ms.length===12)return deuxMarges(y,x,l,`Les deux marges de ${y}`,'<p style="margin:12px 0 0"><a href="#reel">Voir ou modifier</a></p>');
+ return v?deuxMarges(y,v.x,v.d.l,`Les deux marges, provisoire : janvier à ${MOIS[v.d.au-1].toLowerCase()} ${y}`,'<p style="margin:12px 0 0"><a href="#reel">Voir ou modifier</a></p>'):`<h3>Les deux marges de ${y}</h3><p class="mute" style="margin:0">La marge comptable se calcule en fin d'année, avec les achats et les stocks. <a href="#reel">Les remplir</a></p>`}
 // propose les achats et les stocks déjà importés de Windepa
 function mAide(y,l){const L=[];for(const [s,a] of [['N',y],['P',y-1]]){const M=achMois(a);if(M.length)L.push(['ac'+s,`Achats ${a}${M.length<12||M.some(m=>m.part)?` (${M.length} mois importés)`:''}`,M.reduce((t,m)=>t+m.ht,0)]);
   for(const [c,an,t] of [['di',a,'début'],['df',a+1,'fin']]){const k=stockVers(an);if(k)L.push([c+s,`Stock de ${t} ${a} (Windepa du ${dfr(k.date)})`,k.tot])}}
@@ -828,26 +840,26 @@ function calcReel(){const y=+$('m-an').value,P=y-1,l=mLire(),x=mCalc(l,y,12),{b,
  const man=[];for(let m=1;m<=12;m++)if(!ms.includes(m))man.push(`le CA de ${MOIS[m-1].toLowerCase()}`);const plein=!man.length;
  for(const [s,a] of [['N',y],['P',P]])for(const [c,t] of CH)if(l.TOTAL[s][c]==null)man.push(`${t.toLowerCase()} ${a}`);
  $('m-info').innerHTML=man.length?`Il manque encore : <b>${man.join(', ')}</b>.`:'Tout est rempli : le résultat porte sur l\'année entière.';
- $('m-TOTAL-res').innerHTML=[[y,x.n,b.caN],[P,x.p,b.caP]].map(([a,v,ca])=>`<div>${a} · CA ${eur(ca)}<br>${v&&plein?`Marge réelle <b class="n">${eur(v.g)}</b> (${nf.format(v.t)} %) · Windepa ${nf.format(v.tw)} %`:`<span class="mute">${plein?'À remplir : achats et stocks':'En attente : il manque des mois de CA'}</span>`}</div>`).join('');
- if(plein&&x.n){$('m-res').innerHTML=mRes(y,x,l.note,`Résultat ${y}`);$('m-tot').innerHTML=`Marge réelle ${y} : <b class="n">${eur(x.n.g)}</b> · <b class="n">${nf.format(x.n.t)} %</b>`;return}
+ $('m-TOTAL-res').innerHTML=[[y,x.n,b.caN],[P,x.p,b.caP]].map(([a,v,ca])=>`<div>${a} · CA ${eur(ca)}<br>${v&&plein?`Marge comptable <b class="n">${eur(v.g)}</b> (${nf.format(v.t)} %) · Windepa ${nf.format(v.tw)} %`:`<span class="mute">${plein?'À remplir : achats et stocks':'En attente : il manque des mois de CA'}</span>`}</div>`).join('');
+ if(plein&&x.n){$('m-res').innerHTML=deuxMarges(y,x,l,`Résultat ${y}`,lienC);$('m-tot').innerHTML=`Marge comptable ${y} : <b class="n">${eur(x.n.g)}</b> · <b class="n">${nf.format(x.n.t)} %</b>`;return}
  const v=mProv(y),per=v&&`janvier à ${MOIS[v.d.au-1].toLowerCase()} ${y}`;
- $('m-res').innerHTML=v?mRes(y,v.x,v.d.l.note,`Résultat provisoire : ${per}`):`<h3>Résultat</h3><p class="mute" style="margin:0">Le résultat s'affiche ici quand l'année est complète. S'il n'y a pas de stock, écris 0.</p>`;
+ $('m-res').innerHTML=v?deuxMarges(y,v.x,v.d.l,`Résultat provisoire : ${per}`,lienC):`<h3>Résultat</h3><p class="mute" style="margin:0">Le résultat s'affiche ici quand l'année est complète. S'il n'y a pas de stock, écris 0.</p>`;
  $('m-tot').innerHTML=v?`Provisoire, ${per} : <b class="n">${eur(v.x.n.g)}</b> · <b class="n">${nf.format(v.x.n.t)} %</b>`:'Remplis les achats et les stocks.'}
 $('m-an').addEventListener('change',renderReel);
 for(const i of ['m-groupes','m-note'])$(i).addEventListener('input',()=>{mSale=true;msg('m-msg','Saisie pas encore enregistrée.');calcReel()});
 $('m-save').addEventListener('click',async()=>{const l=mLire();if(!MK.some(k=>['N','P'].some(s=>CH.some(([c])=>l[k][s][c]!=null))))return msg('m-msg','Remplis les achats et les stocks.');if(!db)return msg('m-msg','Enregistrement impossible : tu n\'es pas connecté.');
  const k=mKey,d={type:'reel',magasin:mag,annee:+$('m-an').value,du:1,au:12,l,maj:new Date().toISOString()};
- try{$('m-save').disabled=true;await db.doc('analyses/'+k).set(d);R[k]=d;delete mDraft[k];if(mKey===k)mSale=false;msg('m-msg','Marge réelle enregistrée.')}catch(e){msg('m-msg','Erreur d\'enregistrement : '+(e?.message||e))}finally{$('m-save').disabled=false}});
+ try{$('m-save').disabled=true;await db.doc('analyses/'+k).set(d);R[k]=d;delete mDraft[k];if(mKey===k)mSale=false;msg('m-msg','Marge comptable enregistrée.')}catch(e){msg('m-msg','Erreur d\'enregistrement : '+(e?.message||e))}finally{$('m-save').disabled=false}});
 
-// ===== comprendre : toutes les lignes, du TTC à la marge réelle, avec leur explication =====
+// ===== comprendre : toutes les lignes, du TTC à la marge comptable, avec leur explication =====
 function renderComprendre(){const ys=[...new Set(anaMag().map(a=>+a.annee))].sort((a,b)=>b-a),o=+$('c-an').value;$('c-an').innerHTML=ys.map(y=>`<option>${y}</option>`).join('');
  if(!ys.length){$('c-per').textContent='';$('c-res').innerHTML='<p class="mute" style="margin:0">Pas encore de chiffres pour ce magasin.</p>';return}
  const y=$('c-an').value=ys.includes(o)?o:ys[0],P=y-1,l12=R[`${mag}_reel_${y}_1-12`]?.l,plein=mCalc(l12,y,12),fini=plein.ms.length===12&&plein.n,v=!fini&&mProv(y),x=v?v.x:plein,l=v?v.d.l:l12,{b,n,p}=x,N=l?.TOTAL?.N,Q=l?.TOTAL?.P,cmp=b.caP>0;
- $('c-per').textContent=(fini?`Année ${y} entière`:v?`Résultat provisoire, de janvier à ${MOIS[v.d.au-1].toLowerCase()} ${y}`:`${x.ms.length} mois de ${y}, sans la marge réelle`)+(cmp?`, par rapport aux mêmes mois de ${P}.`:'.');
+ $('c-per').textContent=(fini?`Année ${y} entière`:v?`Résultat provisoire, de janvier à ${MOIS[v.d.au-1].toLowerCase()} ${y}`:`${x.ms.length} mois de ${y}, sans la marge comptable`)+(cmp?`, par rapport aux mêmes mois de ${P}.`:'.');
  const e=v=>v==null?'—':eu0(v),pt=v=>v==null?'—':pts(v),t=v=>v==null?'—':nf.format(v)+' %',ti=t=>`<tr class="sum"><td colspan="4">${t}</td></tr>`;
  const li=(nom,ex,a,c,f=e,k)=>{const d=a==null||c==null?null:a-c;return`<tr><td><b>${nom}</b><small class="mute" style="display:block;font-size:14px;line-height:1.35;white-space:normal">${ex}</small></td><td class="n">${f(a)}</td><td class="n">${f(c)}</td><td class="n xm ${k&&d!=null?cls(d):''}">${d==null?'—':f===e?sg0(d):pts(d)}</td></tr>`};
  const c=(f,ok=cmp)=>ok?f:null,tN=b.tN||null,tP=b.tP||null;
- $('c-res').innerHTML=(n?`<p style="font-size:18px;margin:0 0 14px">Sur 100 € de ventes HT, Windepa affiche <b>${eur(n.tw)}</b> de marge. Avec les vrais achats et les stocks, il reste <b>${eur(n.t)}</b>. La différence est de <b>${eur(Math.abs(n.tw-n.t))}</b>.</p>`:'<p style="margin:0 0 14px">Pour voir la marge réelle, remplis les achats et les stocks dans <a href="#reel">Marge réelle</a>.</p>')+
+ $('c-res').innerHTML=(n?`<p style="font-size:18px;margin:0 0 14px">Sur 100 € de ventes HT, Windepa affiche <b>${eur(n.tw)}</b> de marge. Avec les vrais achats et les stocks, il reste <b>${eur(n.t)}</b>. La différence est de <b>${eur(Math.abs(n.tw-n.t))}</b>.</p>`:'<p style="margin:0 0 14px">Pour voir la marge comptable, remplis les achats et les stocks dans <a href="#reel">Les deux marges</a>.</p>')+
  `<div class="scroll"><table><thead><tr><th></th><th>${y}</th><th>${P}</th><th class="xm">Différence</th></tr></thead><tbody>`+
  ti('1. Les ventes')+
  li('Ventes TTC','Ce que les clients ont payé en caisse, TVA comprise.',tN,tP,e,1)+
@@ -856,15 +868,15 @@ function renderComprendre(){const ys=[...new Set(anaMag().map(a=>+a.annee))].sor
  ti('2. La marge selon Windepa')+
  li('Marge Windepa','Pour chaque produit vendu : le prix de vente HT moins le prix d\'achat enregistré dans le logiciel.',b.gN,c(b.gP),e,1)+
  li('Taux Windepa','Marge Windepa ÷ ventes HT.',b.caN?b.gN/b.caN*100:null,c(b.gP/b.caP*100),t,1)+
- (n?ti('3. La marge réelle')+
+ (n?ti('3. La marge comptable')+
  li('Stock de début','La valeur de la marchandise déjà en magasin au départ.',N.di,Q?.di)+
  li('+ Achats','Toute la marchandise achetée aux fournisseurs pendant la période.',N.ac,Q?.ac)+
  li('− Stock de fin','La marchandise encore en magasin à la fin. Elle n\'est pas perdue, donc on l\'enlève.',N.df,Q?.df)+
  li('= Coût de la marchandise sortie','Tout ce qui est parti du magasin : vendu, mais aussi cassé, périmé ou volé.',n.cout,p?.cout)+
- li('Marge réelle','Ventes HT moins le coût de la marchandise sortie. Il faut encore payer les salaires, le loyer et les autres charges.',n.g,p?.g,e,1)+
- li('Taux de marque réel','Marge réelle ÷ ventes HT.',n.t,p?.t,t,1)+
+ li('Marge comptable','Ventes HT moins le coût de la marchandise sortie. Il faut encore payer les salaires, le loyer et les autres charges.',n.g,p?.g,e,1)+
+ li('Taux comptable','Marge comptable ÷ ventes HT.',n.t,p?.t,t,1)+
  ti('4. L\'écart entre les deux')+
- li('Écart en euros','Marge réelle moins marge Windepa. En négatif, il reste moins que ce que le logiciel affiche.',n.ec,p?.ec,e,1)+
+ li('Écart en euros','Marge comptable moins marge Windepa. En négatif, il reste moins que ce que le logiciel affiche.',n.ec,p?.ec,e,1)+
  li('Écart en points','La même différence, en pourcentage des ventes HT.',n.t-n.tw,p&&p.t-p.tw,pt,1):'')+
  '</tbody></table></div>'+(tN&&(tP||!cmp)?'':'<p class="mute" style="margin:10px 0 0">Le TTC s\'affiche quand il est rempli pour tous les mois, dans « Chiffres du mois ».</p>')+
  (n?`<h3 style="margin:20px 0 6px">D'où peut venir l'écart ?</h3><ul style="margin:0;padding-left:20px;line-height:1.6"><li>de la casse, des périmés ou du vol</li><li>d'un prix d'achat mal saisi dans Windepa</li><li>d'une facture oubliée ou comptée deux fois</li><li>d'un stock mal compté ou estimé</li></ul><p style="margin:10px 0 0">L'écart seul ne dit pas laquelle de ces causes est la bonne : ce n'est donc pas un montant de vol.</p>`:'')+
@@ -992,7 +1004,7 @@ $('k-date').addEventListener('change',renderStock);
 
 // ===== historique =====
 function renderHist(){const L=moisListe();
- $('h-tab').innerHTML=L.length?`<tr><th>Mois</th><th>Ventes HT</th><th class="xm">Écart ventes</th><th>Écart de marge</th>${SECS.map(s=>`<th class="xm">Note ${s.k==='FL'?'F&amp;L':s.nom.split(' ')[0]}</th>`).join('')}<th class="xm"></th></tr>`+L.map(k=>{const x=ana(k),t=tot(calc(x),ALLD);
+ $('h-tab').innerHTML=L.length?`<tr><th>Mois</th><th>Ventes HT</th><th class="xm">Écart ventes</th><th>Écart marge Windepa</th>${SECS.map(s=>`<th class="xm">Note ${s.k==='FL'?'F&amp;L':s.nom.split(' ')[0]}</th>`).join('')}<th class="xm"></th></tr>`+L.map(k=>{const x=ana(k),t=tot(calc(x),ALLD);
   return`<tr><td><button class="lien" data-m="${k}">${lib(k)}</button></td><td class="n">${x?eu0(t.caN):'—'}</td><td class="n xm ${cls(t.eCA)}">${x&&t.caP?sp1(t.eCA)+' %':'—'}</td><td class="n ${cls(t.dr)}">${x&&t.caP?sg0(t.dr):'—'}</td>${SECS.map(s=>{const e=evOf(k,s.k);return`<td class="n xm">${e?nf0.format(score(s.k,e.rep)??0)+' %':'—'}</td>`}).join('')}<td class="xm"><button data-c="${k}">Corriger</button></td></tr>`}).join(''):'<tr><td class="empty">Rien d\'enregistré pour ce magasin.</td></tr>'}
 $('h-tab').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.m){sel=b.dataset.m;location.hash='#tableau'}
@@ -1013,12 +1025,12 @@ function anneeMois(a,r){const L=a.ms.map(x=>({m:x.mois,t:tot(calc(x),r.d)}));con
 function noteAn(y,s){const v=evMag().filter(e=>+e.annee===+y&&e.secteur===s.k).map(e=>score(s.k,e.rep)).filter(x=>x!=null);return v.length?`${fsc(v.reduce((a,b)=>a+b,0)/v.length)}</b> (moyenne de ${v.length} mois)<b>`:'pas d\'évaluation'}
 // Tableau à deux blocs : pour chaque année CA → marge % → ce qu'il reste, puis les différences
 function tabAn(t1,L,y,P){const S='border-left:2px solid #9ca3af',G=(t,n)=>`<th colspan="${n}" style="text-align:center;font-weight:700;color:#111;${S}">${t}</th>`,th=(t,s)=>`<th${s?` style="${S}"`:''}>${t}</th>`,td=(v,s,k)=>`<td class="n ${k||''}"${s?` style="${S}"`:''}>${v}</td>`;
- return`<div class="scroll"><table><tr><th></th>${G(y,3)}${G(P,3)}${G('Différence',2)}</tr><tr><th>${t1}</th>${th('CA',1)+th('Marge')+th('Il reste')}${th('CA',1)+th('Marge')+th('Il reste')}${th('CA',1)+th('Il reste')}</tr>${L.map(([n,x,s])=>`<tr${s?' class="sum"':''}><td>${n}</td>${td(eur(x.caN),1)+td(nf.format(x.mN)+' %')+td(eur(x.gN))}${td(eur(x.caP),1)+td(nf.format(x.mP)+' %')+td(eur(x.gP))}${td(sg(x.caN-x.caP)+' €',1,cls(x.caN-x.caP))+td(sg(x.dr)+' €',0,cls(x.dr))}</tr>`).join('')}</table></div>`}
+ return`<div class="scroll"><table><tr><th></th>${G(y,3)}${G(P,3)}${G('Différence',2)}</tr><tr><th>${t1}</th>${th('CA',1)+th('Taux')+th('Marge Windepa')}${th('CA',1)+th('Taux')+th('Marge Windepa')}${th('CA',1)+th('Marge Windepa')}</tr>${L.map(([n,x,s])=>`<tr${s?' class="sum"':''}><td>${n}</td>${td(eur(x.caN),1)+td(nf.format(x.mN)+' %')+td(eur(x.gN))}${td(eur(x.caP),1)+td(nf.format(x.mP)+' %')+td(eur(x.gP))}${td(sg(x.caN-x.caP)+' €',1,cls(x.caN-x.caP))+td(sg(x.dr)+' €',0,cls(x.dr))}</tr>`).join('')}</table></div>`}
 // Résumé en euros : ventes − marchandise = ce qu'il reste (marge avant salaires, loyer et charges)
 function enClair(T,y,P){if(!T.caP||!T.caN)return'';const aN=T.caN-T.gN,aP=T.caP-T.gP,d=T.caN-T.caP,da=aN-aP,m=v=>`<b>${eur(Math.abs(v))}</b>`,pm=v=>v>=0?'de plus':'de moins';
  const L=(t,n,p,k,s)=>`<tr${s||''}><td>${t}</td><td class="n">${eur(n)}</td><td class="n">${eur(p)}</td><td class="n ${k?cls(n-p):''}">${sg(n-p)} €</td></tr>`;
  return`<h3 style="margin:18px 0 6px">En clair</h3><p style="font-size:17px;margin:0 0 10px">Ventes : ${m(d)} ${pm(d)} (${pct(T.eCA)}). Marchandise vendue : elle a coûté ${m(da)} ${pm(da)}.<br>Résultat : il reste <b class="${cls(T.dr)}">${eur(Math.abs(T.dr))} ${pm(T.dr)}</b> qu'en ${P}.</p>
- <div class="scroll"><table><tr><th></th><th>${y}</th><th>${P}</th><th>Différence</th></tr>${L('Ventes (CA HT)',T.caN,T.caP,1)}${L('− Coût de la marchandise vendue',aN,aP,0)}${L('= Ce qu\'il reste (marge)',T.gN,T.gP,1,' class="sum"')}<tr><td>Sur 100 € de ventes, il reste</td><td class="n">${eur(T.mN)}</td><td class="n">${eur(T.mP)}</td><td class="n ${cls(T.mN-T.mP)}">${sg(T.mN-T.mP)} €</td></tr></table></div>
+ <div class="scroll"><table><tr><th></th><th>${y}</th><th>${P}</th><th>Différence</th></tr>${L('Ventes (CA HT)',T.caN,T.caP,1)}${L('− Coût de la marchandise vendue',aN,aP,0)}${L('= Marge Windepa',T.gN,T.gP,1,' class="sum"')}<tr><td>Sur 100 € de ventes, il reste</td><td class="n">${eur(T.mN)}</td><td class="n">${eur(T.mP)}</td><td class="n ${cls(T.mN-T.mP)}">${sg(T.mN-T.mP)} €</td></tr></table></div>
  <p class="mute" style="font-size:13px;margin:8px 0 0">Marge calculée par Windepa, avant les salaires, le loyer et les autres charges.</p>`}
 function rapportHTML(a,r,ecran){const am=a.ms&&anneeMois(a,r),c=calc(a),y=a.annee,P=a.anneeComparaison,T=tot(c,r.d);
  const det=r.d.map(k=>{const x=c[k];return`<h3 style="margin-top:22px">${NOM[k]}</h3><p>CA ${y} : <b>${eur(x.caN)}</b> — CA ${P} : <b>${eur(x.caP)}</b> — Évolution CA : <b class="${cls(x.eCA)}">${pct(x.eCA)}</b><br>Marge ${y} : <b>${nf.format(x.mN)} %</b> — Marge ${P} : <b>${nf.format(x.mP)} %</b> — Évolution marge : <b class="${cls(x.eM)}">${pts(x.eM)}</b><br>Il reste ${y} : <b>${eur(x.gN)}</b> (${nf.format(x.caN)} × ${nf.format(x.mN)} %) — Il reste ${P} : <b>${eur(x.gP)}</b> (${nf.format(x.caP)} × ${nf.format(x.mP)} %)<br>Écart de marge : <b class="${cls(x.dr)}">${sg(x.dr)} €</b></p>`}).join('');
