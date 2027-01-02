@@ -39,6 +39,8 @@ RÈGLES ET PIÈGES
 - marge réelle : année entière et magasin entier seulement
 - total de marge : additionner les euros puis diviser par les ventes, jamais la moyenne des pourcentages
 - sSale et mSale protègent une saisie non enregistrée : les garder
+- sel = le mois choisi, commun à l'accueil, Chiffres, Détail et Rapports (règle : jamais deux mois différents selon la page)
+- controle : vérifie à chaque affichage que la somme des rayons = le total TTC enregistré
 - textes venant des utilisateurs : toujours passer par esc()
 -->
 <html lang="fr">
@@ -83,7 +85,7 @@ button:not(.lien,.exp,:disabled):active,.sous a:active,nav#nav a:active{transfor
 .sous a[aria-current]{animation:pose .35s cubic-bezier(.3,1.7,.5,1)}@keyframes pose{from{transform:scale(.9)}}
 @keyframes onde{from{transform:scale(.05);opacity:1}to{transform:scale(1);opacity:0}}
 /* résumé de l'année et totaux calculés */
-.an{background:linear-gradient(135deg,light-dark(#fff3b8,#3a3515),light-dark(#f3f5f6,#1f2226) 45%,light-dark(#dfeaf6,#1d2a3a));border-radius:26px;padding:18px 22px;margin:14px 0 0}.an:empty{display:none}#s-an{margin:0 0 14px}
+.an{background:linear-gradient(135deg,light-dark(#fff3b8,#3a3515),light-dark(#f3f5f6,#1f2226) 45%,light-dark(#dfeaf6,#1d2a3a));border-radius:26px;padding:18px 22px;margin:14px 0 0}.an:empty{display:none}.ctl{margin:12px 0 0;font-size:15px;color:var(--mute)}#s-an{margin:0 0 14px}
 .an h3{display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline;margin:0 0 12px}.an h3 small{font-size:15px;font-weight:500;color:var(--mute)}
 .tuiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,158px),1fr));gap:10px}
 .tuiles div{display:grid;padding:12px 16px;border-radius:20px;background:light-dark(rgb(255 255 255/.62),rgb(255 255 255/.07));border:1px solid light-dark(#fff,rgb(255 255 255/.14));box-shadow:0 3px 12px -4px var(--vo),inset 0 1px 1px var(--vh)}
@@ -519,6 +521,7 @@ document.querySelector('#nav a[data-g=evaluations]').addEventListener('click',()
 $('mag').addEventListener('change',e=>{mag=e.target.value;localSet('mag',mag);sel=null;cur=null;sSale=false;show()});
 document.addEventListener('click',e=>{if(!e.target.closest('#who'))$('who').open=false});
 
+let vuM='',dAn='',sMaj='';
 function render(){
  if(!owner&&lock)mag=lock;$('nav-acces').classList.toggle('hide',!owner);$('mag').disabled=!owner;
  $('mag').innerHTML=(mags.length?mags:[{id:'bonneuil',nom:'Bonneuil'}]).filter(m=>owner||m.id===lock).map(m=>`<option value="${esc(m.id)}">${esc(m.nom)}</option>`).join('');$('mag').value=mag;
@@ -527,7 +530,8 @@ function render(){
  const ans=[...new Set(anaMag().map(a=>String(a.annee)))].sort().reverse(),av=$('r-an').value;$('r-an').innerHTML=ans.map(y=>`<option>${y}</option>`).join('');if(ans.length)$('r-an').value=ans.includes(av)?av:ans.includes(sel?.slice(0,4))?sel.slice(0,4):ans[0];
  if(vue==='tableau')renderTableau();
  if(vue==='evaluations'&&!cur)renderEvListe();
- if(vue==='ventes'&&!sSale)charger();
+ if(sel&&vuM!==vue){vuM=vue;if(vue==='ventes'&&!sSale){$('s-annee').value=sel.slice(0,4);$('s-mois').value=+sel.slice(5);$('s-anneeP').value=+sel.slice(0,4)-1}}
+ if(vue==='ventes'){if(!sSale)charger();else msg('s-msg',(A[sKey()]?.maj||'')!==sMaj?`⚠️ ${lib(sKey().slice(-7))} vient d'être mis à jour ailleurs : ce que tu vois ici est l'ancien chiffre.`:`Saisie de ${lib(sKey().slice(-7)).toLowerCase()} pas encore enregistrée.`)}
  if(vue==='reel')renderReel();
  if(vue==='comprendre')renderComprendre();
  if(vue==='detail')renderDetail();
@@ -548,10 +552,13 @@ function courbe(el,y,P,val){const N=val('caN'),Q=val('caP'),V=[...N,...Q].filter
  el.innerHTML=`<div class="leg"><span><i style="background:var(--c1)"></i>${y}</span><span><i style="background:light-dark(#9aa3ad,#7d8590)"></i>${P}</span></div><svg class="lig" width="${w}" height="${h}" style="display:block;max-width:100%">${[lo,(lo+hi)/2,hi].map(v=>`<line x1="${g}" x2="${w}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="0" y="${Y(v)+4}">${M(v)}</text>`).join('')}${tr(Q,'light-dark(#9aa3ad,#7d8590)',2)}${tr(N,'var(--c1)',3)}${MOIS.map((m,i)=>`<text x="${X(i)}" y="${h-6}" text-anchor="middle">${m[0]}</text><rect data-i="${i}" x="${X(i)-(w-g)/24}" y="0" width="${(w-g)/12}" height="${h}" fill="transparent"/>`).join('')}</svg><p class="mute n" style="margin:4px 0 0;white-space:normal;font-size:15px" aria-live="polite">${dit(der)}</p>`;
  const f=e=>{const q=e.target.closest('[data-i]');if(q)el.lastElementChild.textContent=dit(+q.dataset.i)};el.onpointerover=f;el.onclick=f}
 let wPrec=innerWidth;addEventListener('resize',()=>{if(innerWidth!==wPrec){wPrec=innerWidth;if(['tableau','achats'].includes(vue))render()}});
+// contrôle des chiffres de l'année : la somme des rayons doit donner le total TTC, et les clients doivent couvrir les mêmes ventes
+function controle(ms,y,cN,cP){const pb=[];for(const a of ms)for(const [s,an] of [['N',y],['P',a.anneeComparaison]]){const X=ALLD.map(k=>a.deps?.[k]||{}).filter(x=>x['ca'+s]),m=`${MOIS[a.mois-1]} ${an}`,t=X.reduce((q,x)=>q+(x['t'+s]||0),0),T=a['ttc'+s]||0;if(!X.length)continue;if(X.some(x=>x['t'+s]==null))pb.push(m+' : un rayon a été changé à la main');else if(Math.abs(t-T)>1)pb.push(`${m} : les rayons font ${eu0(t)} TTC et le total ${eu0(T)}`)}
+ for(const [c,s] of [[cN,'N'],[cP,'P']])if(c&&ms.length===12){const T=ms.reduce((q,a)=>q+(a['ttc'+s]||0),0);if(Math.abs(c.ttc-T)>1)pb.push(`Clients ${c.du.slice(0,4)} : ${eu0(c.ttc)} de ventes au lieu de ${eu0(T)}`)}return pb}
 // résumé de l'année : seulement les mois enregistrés, comparés aux mêmes mois de l'année d'avant
-function resumeAn(y){const ms=anaMag().filter(a=>+a.annee===+y).sort((a,b)=>a.mois-b.mois);if(!ms.length)return'';const T=ms.map(a=>tot(calc(a),ALLD)),so=f=>T.reduce((t,x)=>t+x[f],0),N=so('caN'),P=so('caP'),gN=so('gN'),gP=so('gP'),tt=c=>ms.every(a=>a['ttc'+c])?ms.reduce((t,a)=>t+a['ttc'+c],0):0,tN=tt('N'),tP=tt('P'),cmp=T.every(x=>x.caP),pv=+y-1,cl=x=>typ('clients').find(d=>d.du===x+'-01-01'&&d.au===x+'-12-31'),c=cl(y),q=cl(pv),m=i=>MOIS[i-1].toLowerCase(),a=ms[0].mois,b=ms.at(-1).mois;
+function resumeAn(y){const ms=anaMag().filter(a=>+a.annee===+y).sort((a,b)=>a.mois-b.mois);if(!ms.length)return'';const T=ms.map(a=>tot(calc(a),ALLD)),so=f=>T.reduce((t,x)=>t+x[f],0),N=so('caN'),P=so('caP'),gN=so('gN'),gP=so('gP'),tt=c=>ms.every(a=>a['ttc'+c])?ms.reduce((t,a)=>t+a['ttc'+c],0):0,tN=tt('N'),tP=tt('P'),cmp=T.every(x=>x.caP),pv=+y-1,cl=x=>typ('clients').find(d=>d.du===x+'-01-01'&&d.au===x+'-12-31'),c=cl(y),q=cl(pv),m=i=>MOIS[i-1].toLowerCase(),pb=controle(ms,+y,c,q),a=ms[0].mois,b=ms.at(-1).mois;
  const k=(t,v,e,d)=>`<div><span>${t}</span><b class="n">${v}</b><small class="n ${cls(d)}">${e||'&nbsp;'}</small></div>`;
- return`<h3>Année ${y}<small>${a===b?m(a):ms.length===b-a+1?`${m(a)} à ${m(b)}`:ms.length+' mois'}${cmp?`, comparé à ${pv}`:''}</small></h3><div class="tuiles">`+(tN?k('Ventes TTC',eu0(tN),tP?sp1(evo(tN,tP))+' %':'',tN-tP):'')+k('Ventes HT',eu0(N),cmp?sp1(evo(N,P))+' %':'',cmp?N-P:0)+k('Il reste (marge Windepa)',eu0(gN),cmp?sg0(gN-gP):'',cmp?gN-gP:0)+k('Taux de marge',p1(gN/N*100),cmp?sp1(gN/N*100-gP/P*100)+' pt':'',cmp?gN/N-gP/P:0)+(c?k('Passages en caisse',nf0.format(c.cl),q?sp1(evo(c.cl,q.cl))+' %':'',q?c.cl-q.cl:0):'')+'</div>'}
+ return`<h3>Année ${y}<small>${a===b?m(a):ms.length===b-a+1?`${m(a)} à ${m(b)}`:ms.length+' mois'}${cmp?`, comparé à ${pv}`:''}</small></h3><div class="tuiles">`+(tN?k('Ventes TTC',eu0(tN),tP?sp1(evo(tN,tP))+' %':'',tN-tP):'')+k('Ventes HT',eu0(N),cmp?sp1(evo(N,P))+' %':'',cmp?N-P:0)+k('Il reste (marge Windepa)',eu0(gN),cmp?sg0(gN-gP):'',cmp?gN-gP:0)+k('Taux de marge',p1(gN/N*100),cmp?sp1(gN/N*100-gP/P*100)+' pt':'',cmp?gN/N-gP/P:0)+(c?k('Passages en caisse',nf0.format(c.cl),q?sp1(evo(c.cl,q.cl))+' %':'',q?c.cl-q.cl:0):'')+'</div>'+(pb.length?`<p class="ctl"><b>⚠️ À vérifier :</b> ${pb.map(esc).join(' ; ')}.</p>`:`<p class="ctl">✓ Contrôlé : dans chaque mois, la somme des rayons est égale au total TTC.</p>`)}
 const deM=m=>(/^[ao]/.test(m)?"d'":'de ')+m;
 const moisP=(k,P)=>MOIS[+k.slice(5)-1].toLowerCase()+' '+P;
 function renderTableau(){
@@ -580,7 +587,7 @@ function renderTableau(){
 $('t-prev').addEventListener('click',()=>{const L=moisListe();sel=L[L.indexOf(sel)+1]||sel;render()});
 $('t-next').addEventListener('click',()=>{const L=moisListe();sel=L[L.indexOf(sel)-1]||sel;render()});
 $('t-gm').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){sel=b.dataset.k;render();scrollTo(0,0)}});
-const versChiffres=k=>{$('s-annee').value=k.slice(0,4);$('s-mois').value=+k.slice(5);$('s-anneeP').value=+k.slice(0,4)-1;sSale=false;charger();location.hash='#ventes'};
+const versChiffres=k=>{sel=k;$('s-annee').value=k.slice(0,4);$('s-mois').value=+k.slice(5);$('s-anneeP').value=+k.slice(0,4)-1;sSale=false;charger();location.hash='#ventes'};
 $('t-mois').addEventListener('change',e=>{sel=e.target.value;render()});
 $('t-plein').addEventListener('click',e=>{if(e.target.closest('[data-imp]')){location.hash='#import';return}const h=e.target.closest('[data-ch]');if(h)return versChiffres(h.dataset.ch);const b=e.target.closest('[data-open]');if(!b)return;openEval(b.dataset.open,+sel.slice(0,4),+sel.slice(5))});
 
@@ -646,8 +653,8 @@ async function saveEval(statut){
  try{await db.doc('evaluations/'+id).set(doc);E[id]=doc;cur.statut=statut;cur.existe=true;renderSup();
   // ventes du secteur → analyses
   const k=ym(cur.annee,cur.mois),aid=mag+'_'+k,old=A[aid];let chg=false;const deps={...(old?.deps||{})};
-  for(const d of SEC[cur.secteur].d){const v={caN:num($(`v-${d}-caN`).value),caP:num($(`v-${d}-caP`).value),mN:num($(`v-${d}-mN`).value),mP:num($(`v-${d}-mP`).value)};
-   const o=deps[d]||{};if(['caN','caP','mN','mP'].some(f=>(+o[f]||0)!==v[f])){chg=true;deps[d]=garde(o,v)}}
+  // seulement ce qui a été changé à la main : une évaluation restée ouverte ne remet pas d'anciens chiffres
+  for(const d of SEC[cur.secteur].d){const o=deps[d]||{},v={};let mod=false;for(const f of ['caN','caP','mN','mP']){const c=$(`v-${d}-${f}`);if(c.value!==c.defaultValue){mod=true;v[f]=num(c.value);c.defaultValue=c.value}else v[f]=+o[f]||0}if(mod){chg=true;deps[d]=garde(o,v)}}
   if(chg&&Object.values(deps).some(x=>x.caN||x.caP)){const nd={...old,magasin:mag,annee:cur.annee,mois:cur.mois,anneeComparaison:old?.anneeComparaison||cur.annee-1,deps,maj:doc.maj};await db.doc('analyses/'+aid).set(nd);A[aid]=nd}
   $('e-statut').textContent=statut==='FINAL'?'Finalisée':'Brouillon';$('e-statut').className='badge'+(statut==='FINAL'?'':' br');
   msg('e-msg',statut==='FINAL'?'Évaluation finalisée et enregistrée.':'Brouillon enregistré.')}
@@ -698,15 +705,17 @@ function bulleTexte(id){const a=lire(),c=calc(a),g=/^g\d$/.test(id)&&SECS[id[1]]
 $('s-groupes').addEventListener('click',e=>{const b=e.target.closest('[data-exp]');if(!b)return;const B=$('bulle');B.innerHTML=bulleTexte(b.dataset.exp);B.showPopover();
  const r=b.getBoundingClientRect(),w=B.offsetWidth,h=B.offsetHeight,L=document.documentElement.clientWidth,x=Math.max(12,Math.min(r.right-w+12,L-w-12)),bas=r.top-h-14<8;B.classList.toggle('bas',bas);
  B.style.left=x+scrollX+'px';B.style.top=(bas?r.bottom+12:r.top-h-12)+scrollY+'px';B.style.setProperty('--fl',Math.max(20,Math.min(r.right-22-x,w-38))+'px');B.scrollIntoView({block:'nearest'})});
-function charger(){const a=A[mag+'_'+ym($('s-annee').value,$('s-mois').value)];for(const k of ALLD){const x=a?.deps?.[k]||{};$(k+'-caN').value=fx(x.caN);$(k+'-caP').value=fx(x.caP);$(k+'-mN').value=fx(x.mN);$(k+'-mP').value=fx(x.mP)}for(const t of ['ttcN','ttcP','clN','clP'])$('s-'+t).value=fx(a?.[t]);if(a)$('s-anneeP').value=a.anneeComparaison;labels()}
-$('s-mois').addEventListener('change',()=>{sSale=false;charger()});
-$('s-annee').addEventListener('input',()=>{$('s-anneeP').value=(+$('s-annee').value||0)-1;sSale=false;charger()});
+const sKey=()=>mag+'_'+ym($('s-annee').value,$('s-mois').value),sVers=()=>{sSale=false;msg('s-msg','');charger();const k=sKey().slice(-7);if(moisListe().includes(k))sel=k};
+function charger(){const a=A[sKey()];sMaj=a?.maj||'';for(const k of ALLD){const x=a?.deps?.[k]||{};$(k+'-caN').value=fx(x.caN);$(k+'-caP').value=fx(x.caP);$(k+'-mN').value=fx(x.mN);$(k+'-mP').value=fx(x.mP)}for(const t of ['ttcN','ttcP','clN','clP'])$('s-'+t).value=fx(a?.[t]);if(a)$('s-anneeP').value=a.anneeComparaison;labels()}
+$('s-mois').addEventListener('change',sVers);
+$('s-annee').addEventListener('input',()=>{$('s-anneeP').value=(+$('s-annee').value||0)-1;sVers()});
 $('s-anneeP').addEventListener('input',labels);
 document.addEventListener('input',e=>{if(e.target.closest('#s-groupes,#s-ttc')){sSale=true;calcSaisie()}});
 $('s-vider').addEventListener('click',()=>{sSale=true;for(const k of ALLD)for(const s of ['caN','caP','mN','mP'])$(k+'-'+s).value='';for(const t of ['ttcN','ttcP','clN','clP'])$('s-'+t).value='';calcSaisie()});
 $('s-save').addEventListener('click',async()=>{const a=lire();if(!(a.annee>2000&&a.mois))return msg('s-msg','Choisis le mois et l\'année.');
  if(!ALLD.some(k=>a.deps[k].caN))return msg('s-msg','Remplis au moins un CA de l\'année en cours.');
  if(!db)return msg('s-msg','Enregistrement impossible : tu n\'es pas connecté.');
+ if((A[sKey()]?.maj||'')!==sMaj){sSale=false;charger();return msg('s-msg','⚠️ Ce mois a été mis à jour entre-temps. Je n\'ai rien écrasé : voici les derniers chiffres. Refais ta correction si besoin.')}
  a.maj=new Date().toISOString();const k=mag+'_'+ym(a.annee,a.mois);
  try{$('s-save').disabled=true;await db.doc('analyses/'+k).set(a);A[k]=a;sSale=false;sel=ym(a.annee,a.mois);msg('s-msg',`${lib(sel)} enregistré.`);location.hash='#tableau'}
  catch(e){msg('s-msg','Erreur d\'enregistrement : '+(e?.message||e))}finally{$('s-save').disabled=false}});
@@ -931,14 +940,14 @@ $('i-ok').addEventListener('click',async()=>{if(!iD.length)return;if(!db)return 
  catch(e){msg('i-msg','⚠️ Erreur d\'enregistrement : '+(e?.message||e)+' Clique encore sur « Enregistrer ».')}finally{b.disabled=false}});
 
 // ===== détail Windepa : toutes les colonnes du document =====
-function renderDetail(){const L=moisListe().filter(k=>ana(k)),ys=[...new Set(L.map(k=>k.slice(0,4)))],op=[...ys.map(y=>[y,`Année ${y}`]),...L.map(k=>[k,lib(k)])],o=$('d-per').value;$('d-per').innerHTML=op.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');$('d-tab').innerHTML=$('d-note').textContent='';if(!op.length)return;
+function renderDetail(){const L=moisListe().filter(k=>ana(k)),ys=[...new Set(L.map(k=>k.slice(0,4)))],op=[...ys.map(y=>[y,`Année ${y}`]),...L.map(k=>[k,lib(k)])],o=dAn||sel;$('d-per').innerHTML=op.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');$('d-tab').innerHTML=$('d-note').textContent='';if(!op.length)return;
  const k=$('d-per').value=op.some(x=>x[0]===o)?o:sel&&ana(sel)?sel:L[0],as=k.length===4?L.filter(x=>x.startsWith(k)).map(ana):[ana(k)],y=+k.slice(0,4),oc=$('d-an').value;$('d-an').innerHTML=`<option value="N">${y}</option><option value="P">${as[0].anneeComparaison}</option>`;const c=$('d-an').value=oc||'N';
  const z=()=>({t:0,h:0,q:0,g:0}),T=z(),S={};let manque=false,mq=false;for(const a of as){const v=calc(a);for(const d of ALLD){const x=a.deps?.[d]||{},s=S[d]=S[d]||z();s.h+=v[d]['ca'+c];s.g+=v[d]['g'+c];s.t+=x['t'+c]||0;s.q+=x['q'+c]||0;if(v[d]['ca'+c]&&x['t'+c]==null)manque=true;if(v[d]['ca'+c]&&x['q'+c]==null)mq=true}}
  for(const s of Object.values(S))for(const f in T)T[f]+=s[f];
  const li=(n,s,b)=>`<tr${b?' class="sum"':''}><td>${n}</td><td class="n">${manque?'—':eur(s.t)}</td><td class="n">${eur(s.h)}</td><td class="n">${mq?'—':nf0.format(s.q)}</td><td class="n">${T.h?p1(s.h/T.h*100):'—'}</td><td class="n">${eur(s.g)}</td><td class="n">${s.h?nf.format(s.g/s.h*100)+' %':'—'}</td><td class="n">${!mq&&s.q?eur(s.h/s.q):'—'}</td></tr>`;
  $('d-tab').innerHTML='<thead><tr><th>Rayon</th><th>Ventes TTC</th><th>Ventes HT</th><th>Quantité</th><th>Part</th><th>Marge €</th><th>Marge %</th><th>Prix moyen HT</th></tr></thead><tbody>'+ALLD.map(d=>li(NOM[d],S[d])).join('')+li('Total',T,1)+'</tbody>';
  $('d-note').textContent=manque?'Le TTC et les quantités manquent pour cette période : importe les PDF « Résultats par départements » de ces mois.':mq?'Les quantités manquent pour cette période. Les ventes et les marges sont complètes.':'Hygiène compte aussi « Divers » et « Fleurs » de Windepa.'}
-$('d-per').addEventListener('change',renderDetail);$('d-an').addEventListener('change',renderDetail);
+$('d-per').addEventListener('change',()=>{const v=$('d-per').value;dAn=v.length===4?v:'';if(!dAn)sel=v;renderDetail()});$('d-an').addEventListener('change',renderDetail);
 
 // ===== clients (taux de captage Windepa) =====
 function renderClients(){const L=typ('clients').sort((a,b)=>b.au.localeCompare(a.au)||a.du.localeCompare(b.du)),o=$('l-per').value,cle=d=>d.du+'_'+d.au;$('l-per').classList.toggle('hide',!L.length);if(!L.length){$('l-corps').innerHTML=vide('Pas encore de nombre de clients.');return}
@@ -1036,6 +1045,10 @@ $('v-acces').addEventListener('click',async e=>{const b=e.target.closest('button
  if(d.ref){try{await db.doc('demandes/'+d.ref).delete()}catch(e){msg('a-msg','Erreur : '+(e?.message||e))}}
  if(d.del){try{await db.doc('acces/'+d.del).delete();msg('a-msg','Accès retiré.')}catch(e){msg('a-msg','Erreur : '+(e?.message||e))}}});
 $('v-acces').addEventListener('change',e=>{const i=e.target.dataset.chg;if(i)donner(i,e.target.value)});
+// page restée ouverte : si le site a été mis à jour, on recharge, sauf pendant une saisie ou un import
+async function neuf(){try{const l=(await fetch(location.pathname,{method:'HEAD',cache:'no-store'})).headers.get('last-modified');if(!l||sSale||mSale||cur||iD.length||Date.parse(l)<=Date.parse(document.lastModified)+1000||sessionStorage.getItem('maj')===l)return;sessionStorage.setItem('maj',l);location.reload()}catch(e){}}
+addEventListener('load',neuf);document.addEventListener('visibilitychange',()=>{if(!document.hidden)neuf()});setInterval(neuf,6e5);
+
 // ===== démarrage =====
 const CFG={apiKey:"AIzaSyBylK_AYLYuwO9RWL-Pnwn_oe0RuG7FmTc",authDomain:"halles-market-suivi.firebaseapp.com",projectId:"halles-market-suivi",storageBucket:"halles-market-suivi.firebasestorage.app",messagingSenderId:"461861464865",appId:"1:461861464865:web:509f5024c09011dd85ec60"};
 const ADMINS=['alefflive@gmail.com','direction.bonneuil@halles-market.fr'];
